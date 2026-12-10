@@ -157,6 +157,12 @@ nav.side button.on{color:var(--brand);font-weight:700}nav.side button.on .pill{b
       <p class="note">المنشورات الأحدث لم تأخذ وقتها الكامل بعد، فقارن بين منشورات متقاربة في العمر.</p>
     </section>
 
+    <section class="view" id="v-updates">
+      <div class="sec-title"><span data-i="commit"></span>آخر التحديثات على اللوحة</div>
+      <div class="list" id="updates"></div>
+      <p class="note">يُحدَّث هذا القسم تلقائياً مع كل تعديل يُرفع إلى المستودع.</p>
+    </section>
+
     <section class="view" id="v-accounts">
       <div class="sec-title"><span data-i="list"></span>سجل الحسابات</div>
       <div class="list" id="registry"></div>
@@ -202,6 +208,8 @@ const P = {
  award:'<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
  activity:'<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
  moon:'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+ commit:'<circle cx="12" cy="12" r="4"/><line x1="1.05" y1="12" x2="7" y2="12"/><line x1="17.01" y1="12" x2="22.96" y2="12"/>',
+ user:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
  heart:'<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/>',
  telegram:'<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>',
  youtube:'<path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"/><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"/>',
@@ -223,7 +231,7 @@ const reachOf = p => p.views != null ? p.views : (p.engagement ?? null);
 const esc = s => String(s || '').replace(/&#33;/g, '!').replace(/[<>&"]/g, c => ({ '<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;' }[c]));
 const avgOf = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const DAY = 864e5;
-let DATA, current = 'tg-main', view = 'home';
+let DATA, CHANGES = null, current = 'tg-main', view = 'home';
 
 if (location.hash.startsWith('#k=')) { localStorage.setItem('awqafKey', decodeURIComponent(location.hash.slice(3))); history.replaceState(null, '', location.pathname); }
 async function load(btn) {
@@ -234,6 +242,7 @@ async function load(btn) {
     const r = await fetch('/api/data', { headers: { 'x-access-key': key } });
     if (r.status === 401) { localStorage.removeItem('awqafKey'); show('login'); document.getElementById('err').textContent = 'المفتاح غير صحيح'; return; }
     DATA = await r.json();
+    try { CHANGES = (await (await fetch('/changelog.json', { cache: 'no-store' })).json()).entries; } catch { CHANGES = []; }
     show('app'); render();
   } finally { btn && btn.classList.remove('spin'); }
 }
@@ -242,7 +251,7 @@ document.getElementById('go').onclick = () => { localStorage.setItem('awqafKey',
 document.getElementById('key').onkeydown = e => { if (e.key === 'Enter') document.getElementById('go').click(); };
 document.getElementById('refresh').onclick = e => load(e.currentTarget);
 document.getElementById('logout').onclick = () => { localStorage.removeItem('awqafKey'); show('login'); };
-const SECTIONS = { home:['home','الرئيسية','نظرة عامة على كل المنصات'], posts:['award','أفضل المنشورات','الأعلى وصولاً خلال آخر 7 أيام'], accounts:['list','سجل الحسابات','الحسابات الرسمية والفروع'], stats:['chart','التحليل','تفاصيل المنصة المختارة'] };
+const SECTIONS = { home:['home','الرئيسية','نظرة عامة على كل المنصات'], posts:['award','أفضل المنشورات','الأعلى وصولاً خلال آخر 7 أيام'], accounts:['list','سجل الحسابات','الحسابات الرسمية والفروع'], stats:['chart','التحليل','تفاصيل المنصة المختارة'], updates:['commit','التحديثات','سجل التعديلات على اللوحة'] };
 function go(v, id) {
   view = v; if (id) current = id;
   document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + view));
@@ -253,7 +262,7 @@ function buildSide(collected) {
   const side = document.getElementById('side');
   side.innerHTML = '<div class="grp">عام</div>' + btn('home', 'home', 'الرئيسية') +
     btn('stats', 'chart', 'التحليل', '', 'mobile-only') +
-    btn('posts', 'award', 'أفضل المنشورات') + btn('accounts', 'list', 'سجل الحسابات', `<span class="cnt">${fmt(DATA.accounts.length)}</span>`) +
+    btn('posts', 'award', 'أفضل المنشورات') + btn('accounts', 'list', 'سجل الحسابات', `<span class="cnt">${fmt(DATA.accounts.length)}</span>`) + btn('updates', 'commit', 'التحديثات', CHANGES ? `<span class="cnt">${fmt(CHANGES.length)}</span>` : '') +
     '<div class="grp">المنصات</div>' + collected.map(a => { const f = series(a.id).at(-1)?.d.followers; return btn('stats', a.platform, PLAT[a.platform], `<span class="cnt">${f != null ? fmt(f) : ''}</span>`, 'plat', a.id); }).join('');
   side.querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.v, b.dataset.id || null));
 }
@@ -347,6 +356,9 @@ function render() {
   // الأفضل
   const top = collected.flatMap(a => mergedPosts(a.id).map(p => ({ ...p, plat: a.platform }))).filter(p => Date.now() - new Date(p.date) <= 7 * DAY && reachOf(p) != null).sort((a, b) => reachOf(b) - reachOf(a)).slice(0, 10);
   document.getElementById('top').innerHTML = top.length ? top.map((p, i) => `<a class="item" href="${p.url}" target="_blank" rel="noopener"><span class="rank">${i + 1}</span><span class="bubble ${PCLS[p.plat]}">${ic(p.plat)}</span><div class="body"><div class="ttl">${esc(p.text).slice(0, 140) || '(بدون نص)'}</div><div class="meta"><span class="chip">${ic(TICON[p.type] || 'file')}${TYPE[p.type] || p.type}</span><span class="chip">${ic('calendar')}${new Date(p.date).toLocaleDateString('ar-LY', { timeZone:'Africa/Tripoli', day:'numeric', month:'short' })}</span><span class="chip">${ic('clock')}${hourLbl(libyaHour(p.date))}</span></div></div><div class="end">${ic(p.plat === 'facebook' ? 'heart' : 'eye')}${fmt(reachOf(p))}</div></a>`).join('') : `<p class="empty">${ic('alert')}لا توجد بيانات بعد.</p>`;
+
+  // التحديثات
+  document.getElementById('updates').innerHTML = CHANGES?.length ? CHANGES.map(c => `<div class="item"><span class="bubble blue">${ic('commit')}</span><div class="body"><div class="ttl">${esc(c.subject)}</div><div class="meta"><span class="chip">${ic('calendar')}${new Date(c.date).toLocaleString('ar-LY', { timeZone:'Africa/Tripoli', dateStyle:'medium', timeStyle:'short' })}</span><span class="chip">${ic('user')}${esc(c.author)}</span><span class="chip">${ic('commit')}${c.sha}</span></div></div></div>`).join('') : `<p class="empty">${ic('alert')}لا توجد تحديثات مسجّلة بعد.</p>`;
 
   // الحسابات
   document.getElementById('registry').innerHTML = DATA.accounts.map(a => {
