@@ -1,6 +1,7 @@
 import { isAdmin } from '../lib/auth.js';
 import { describeSettings, saveSettings, canStore, FIELDS } from '../lib/settings.js';
-import { hasStore } from '../lib/store.js';
+import { hasStore, saveSnapshot } from '../lib/store.js';
+import { runCollection } from '../lib/run.js';
 
 // GET: حالة المفاتيح (مخفية). POST {values:{KEY: "قيمة" | null}}: حفظ أو حذف. للأدمن فقط.
 export default async function handler(req, res) {
@@ -15,6 +16,8 @@ export default async function handler(req, res) {
     const values = body?.values || {};
     const allowed = Object.fromEntries(Object.entries(values).filter(([k]) => FIELDS.some(f => f.key === k)));
     await saveSettings(allowed);
+    // جمع فوري بعد الحفظ حتى يظهر أثر المفتاح في اللوحة مباشرة بدل انتظار الجمع الليلي.
+    try { await saveSnapshot(await runCollection()); } catch {}
   } else if (req.method !== 'GET') return res.status(405).end();
   res.status(200).json({ ...status, fields: await describeSettings() });
 }
