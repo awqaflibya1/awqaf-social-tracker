@@ -8,7 +8,14 @@ import type { Account, DataResponse } from '@/lib/types';
 export function StatsView({ data, collected, current, setCurrent }: { data: DataResponse; collected: Account[]; current: string; setCurrent: (id: string) => void }) {
   const acc = data.accounts.find(a => a.id === current)!;
   const s = stats(data, current);
-  const metric = acc.platform === 'facebook' ? 'التفاعل' : 'المشاهدات';
+  const hasViews = s.withReach.some(p => p.views != null);
+  const metric = hasViews ? 'المشاهدات' : 'التفاعل';
+  // التفاعل: يظهر لأي منصة تعطي إعجابات أو تعليقات (إنستغرام، فيسبوك، يوتيوب).
+  const eng = s.posts.filter(p => p.likes != null || p.reactions != null || p.comments != null);
+  const sum = (f: (p: typeof eng[number]) => number | undefined) => eng.reduce((n, p) => n + (f(p) || 0), 0);
+  const likesOf = (p: typeof eng[number]) => p.likes ?? p.reactions;
+  const avgE = (f: (p: typeof eng[number]) => number | undefined) => eng.length ? Math.round(sum(f) / eng.length) : null;
+  const engRate = eng.length && s.followers ? (sum(p => (likesOf(p) || 0) + (p.comments || 0) + (p.shares || 0) + (p.saved || 0)) / eng.length / s.followers * 100).toFixed(2) + '٪' : '—';
   const days = [...Array(14)].map((_, i) => libyaDate(Date.now() - (13 - i) * DAY));
   const perDay = days.map(d => ({ d, n: s.posts.filter(p => libyaDate(p.date!) === d).length }));
   const maxD = Math.max(1, ...perDay.map(x => x.n));
@@ -26,6 +33,12 @@ export function StatsView({ data, collected, current, setCurrent }: { data: Data
         <Tile icon="percent" cls="gold" label="نسبة الوصول إلى المتابعين" value={pct} />
         <Tile icon="activity" cls="blue" label="متوسط المنشورات يومياً" value={span ? (s.posts.length / span).toFixed(1) : '—'} />
       </div>
+      {eng.length > 0 && <div className="tiles t4">
+        <Tile icon="heart" cls="red" label="متوسط الإعجابات للمنشور" value={fmt(avgE(likesOf))} />
+        <Tile icon="comment" cls="blue" label="متوسط التعليقات للمنشور" value={fmt(avgE(p => p.comments))} />
+        <Tile icon={acc.platform === 'instagram' ? 'bookmark' : 'share'} cls="purple" label={acc.platform === 'instagram' ? 'متوسط الحفظ للمنشور' : 'متوسط المشاركات للمنشور'} value={fmt(acc.platform === 'instagram' ? avgE(p => p.saved) : avgE(p => p.shares))} />
+        <Tile icon="percent" cls="gold" label="معدل التفاعل إلى المتابعين" value={engRate} />
+      </div>}
       <div className="card">
         <h3><span className="bubble"><Icon name="calendar" /></span>المنشورات يومياً · آخر 14 يوماً</h3>
         <div className="cols">
@@ -40,7 +53,7 @@ export function StatsView({ data, collected, current, setCurrent }: { data: Data
           <div className="bars"><Bars rows={Object.keys(s.byHour).map(Number).sort((a, b) => a - b).map(h => ({ i: 'clock', k: `${hourLbl(h)} (${s.byHour[h].length})`, v: avgOf(s.byHour[h])! }))} /></div>
         </div>
       </div>
-      <p className="note">محسوب من {fmt(s.withReach.length)} منشوراً مسجّلاً. الرقم بين القوسين هو عدد المنشورات.{acc.platform === 'facebook' && ' في فيسبوك نقيس مجموع التفاعلات والتعليقات والمشاركات.'}</p>
+      <p className="note">محسوب من {fmt(s.withReach.length)} منشوراً مسجّلاً. الرقم بين القوسين هو عدد المنشورات.{!hasViews && ' عند غياب المشاهدات نقيس مجموع الإعجابات والتعليقات والمشاركات والحفظ.'}</p>
     </>
   );
 }

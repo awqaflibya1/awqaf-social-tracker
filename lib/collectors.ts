@@ -84,3 +84,49 @@ export async function collectFacebook(): Promise<AccountResult> {
   });
   return { followers: page.followers_count ?? page.fan_count ?? null, posts };
 }
+
+// إنستغرام عبر Instagram Graph API. طريقتان:
+// 1) الحساب مربوط بصفحة فيسبوك: نستعمل FB_PAGE_TOKEN ونكتشف رقم الحساب من الصفحة.
+// 2) غير مربوط: IG_ACCESS_TOKEN (Instagram Login) على graph.instagram.com.
+export async function collectInstagram(): Promise<AccountResult> {
+  const v = process.env.FB_GRAPH_VERSION || 'v23.0';
+  const igToken = await getSetting('IG_ACCESS_TOKEN');
+  let base: string, token: string, id = await getSetting('IG_USER_ID');
+  if (igToken) {
+    base = `https://graph.instagram.com/${v}`; token = igToken; id = id || 'me';
+  } else {
+    const pageToken = await getSetting('FB_PAGE_TOKEN'), pageId = await getSetting('FB_PAGE_ID');
+    if (!pageToken) return { skipped: 'أضف مفتاح فيسبوك (المربوط بإنستغرام) أو مفتاح إنستغرام من قسم الإعدادات' };
+    base = `https://graph.facebook.com/${v}`; token = pageToken;
+    if (!id) {
+      if (!pageId) return { skipped: 'أضف رقم صفحة فيسبوك أو رقم حساب إنستغرام من قسم الإعدادات' };
+      const pg = await (await fetch(`${base}/${pageId}?fields=instagram_business_account&access_token=${token}`)).json();
+      if (pg.error) return { error: pg.error.message };
+      id = pg.instagram_business_account?.id;
+      if (!id) return { skipped: 'حساب إنستغرام غير مربوط بصفحة فيسبوك. اربطه من إعدادات الصفحة أو أضف مفتاح إنستغرام المباشر' };
+    }
+  }
+  const prof = await (await fetch(`${base}/${id}?fields=followers_count,follows_count,media_count&access_token=${token}`)).json();
+  if (prof.error) return { error: prof.error.message };
+  const fields = 'id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count';
+  const res = await (await fetch(`${base}/${id}/media?fields=${fields}&limit=30&access_token=${token}`)).json();
+  if (res.error) return { error: res.error.message };
+  const posts: Post[] = await Promise.all((res.data || []).map(async (m: any) => {
+    const type = m.media_product_type === 'REELS' ? 'reel' : m.media_type === 'CAROUSEL_ALBUM' ? 'album' : m.media_type === 'VIDEO' ? 'video' : 'photo';
+    const likes = m.like_count ?? 0, comments = m.comments_count ?? 0;
+    const p: Post = { id: m.id, url: m.permalink, date: m.timestamp, views: null, likes, comments, type, text: (m.caption || '').slice(0, 200) };
+    // الإحصاءات (المشاهدات، الوصول، الحفظ، المشاركة) تحتاج صلاحية insights، والألبومات لا تدعمها.
+    try {
+      const ins = await (await fetch(`${base}/${m.id}/insights?metric=views,reach,saved,shares&access_token=${token}`)).json();
+      for (const r of ins.data || []) {
+        const val = r.values?.[0]?.value ?? r.total_value?.value;
+        if (typeof val !== 'number') continue;
+        if (r.name === 'views') p.views = val; else if (r.name === 'reach') p.reach = val;
+        else if (r.name === 'saved') p.saved = val; else if (r.name === 'shares') p.shares = val;
+      }
+    } catch { /* بدون إحصاءات نكتفي بالإعجابات والتعليقات */ }
+    p.engagement = likes + comments + (p.saved || 0) + (p.shares || 0);
+    return p;
+  }));
+  return { followers: prof.followers_count ?? null, following: prof.follows_count ?? null, mediaCount: prof.media_count ?? null, posts };
+}

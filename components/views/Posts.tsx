@@ -25,9 +25,11 @@ export function Posts({ data, collected }: { data: DataResponse; collected: Acco
                 <span className="chip"><Icon name={TICON[p.type] || 'file'} />{TYPE[p.type] || p.type}</span>
                 <span className="chip"><Icon name="calendar" />{new Date(p.date!).toLocaleDateString('ar-LY', { timeZone: 'Africa/Tripoli', day: 'numeric', month: 'short' })}</span>
                 <span className="chip"><Icon name="clock" />{hourLbl(libyaHour(p.date!))}</span>
+                {(p.likes ?? p.reactions) != null && <span className="chip"><Icon name="heart" />{fmt(p.likes ?? p.reactions)}</span>}
+                {p.comments != null && <span className="chip"><Icon name="comment" />{fmt(p.comments)}</span>}
               </div>
             </div>
-            <div className="end"><Icon name={p.plat === 'facebook' ? 'heart' : 'eye'} />{fmt(reachOf(p))}</div>
+            <div className="end"><Icon name={p.views != null ? 'eye' : 'heart'} />{fmt(reachOf(p))}</div>
           </a>
         )) : <Empty />}
       </div>

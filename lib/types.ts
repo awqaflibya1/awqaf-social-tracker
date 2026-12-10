@@ -1,6 +1,6 @@
 export type Platform = 'facebook' | 'telegram' | 'youtube' | 'x' | 'instagram' | 'website';
 export type Status = 'official' | 'branch' | 'unclear' | 'excluded';
-export type Collector = 'facebook' | 'telegram' | 'youtube' | null;
+export type Collector = 'facebook' | 'telegram' | 'youtube' | 'instagram' | null;
 
 export interface Account {
   id: string; platform: Platform; name: string; handle: string; url: string;
@@ -10,10 +10,12 @@ export interface Account {
 export interface Post {
   id: string; url: string; date: string | null; views: number | null; type: string; text: string;
   likes?: number; engagement?: number; reactions?: number; comments?: number; shares?: number;
+  saved?: number; reach?: number;
 }
 
 export interface AccountResult {
   followers?: number | null; followersApprox?: boolean; totalViews?: number | null; videoCount?: number | null;
+  following?: number | null; mediaCount?: number | null;
   posts?: Post[]; error?: string; skipped?: string;
 }
 

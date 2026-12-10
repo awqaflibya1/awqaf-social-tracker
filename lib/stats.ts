@@ -20,7 +20,10 @@ export interface Stats {
 }
 
 export function stats(data: DataResponse, id: string): Stats {
-  const posts = mergedPosts(data, id), withReach = posts.filter(p => reachOf(p) != null);
+  const posts = mergedPosts(data, id);
+  // لا نخلط المشاهدات بالتفاعل: إن وُجدت مشاهدات نعتمدها وحدها (ألبومات إنستغرام مثلاً بلا مشاهدات).
+  const anyViews = posts.some(p => p.views != null);
+  const withReach = posts.filter(p => anyViews ? p.views != null : reachOf(p) != null);
   const followers = series(data, id).at(-1)?.d.followers ?? null;
   const recent = withReach.filter(p => Date.now() - +new Date(p.date!) <= 7 * DAY);
   const byType: Record<string, number[]> = {}, byHour: Record<number, number[]> = {};

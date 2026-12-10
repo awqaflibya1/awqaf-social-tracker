@@ -29,7 +29,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .tile .top{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .bubble{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:#e8f3ef;color:var(--brand2)}
 .bubble.tg{background:#e4f4fc;color:var(--tg)}.bubble.yt{background:#fdeaea;color:var(--yt)}.bubble.fb{background:#e7f0fe;color:var(--fb)}.bubble.x{background:#eee;color:var(--x)}.bubble.web{background:#f0f1f3;color:var(--web)}
-.bubble.gold{background:#fbf3dc;color:#a7830f}.bubble.blue{background:#e9effd;color:#3557c5}.bubble.purple{background:#efeafd;color:#6a46c9}.bubble.orange{background:#fdeee3;color:#c4621d}
+.bubble.gold{background:#fbf3dc;color:#a7830f}.bubble.blue{background:#e9effd;color:#3557c5}.bubble.purple{background:#efeafd;color:#6a46c9}.bubble.orange{background:#fdeee3;color:#c4621d}.bubble.red{background:#fdeaea;color:#c53434}
 .tile .lbl{color:var(--muted);font-size:12.5px}
 .tile .val{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}
 .tile .val small{font-size:12px;font-weight:600;color:var(--muted)}
