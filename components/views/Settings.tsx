@@ -1,12 +1,70 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../Icon';
+import { BrandLogo, type BrandInfo } from '../Brand';
 import type { SettingsResponse } from '@/lib/types';
 
 // الإعدادات (للأدمن فقط): مفتاح الأدمن يبقى في هذه الجلسة فقط (sessionStorage).
 const SKEY = 'awqafAdmin';
 
-export function Settings() {
+// الهوية: اسم اللوحة وعنوان شاشة الدخول والشعار. تُحفظ في Blob وتظهر للجميع فوراً.
+function BrandCard({ admin, storage, brand, onBrand }: { admin: string; storage: boolean; brand: BrandInfo; onBrand: (b: BrandInfo) => void }) {
+  const [name, setName] = useState(brand.name);
+  const [subtitle, setSubtitle] = useState(brand.subtitle);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => { setName(brand.name); setSubtitle(brand.subtitle); }, [brand.name, brand.subtitle]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const pick = (f: File | undefined) => {
+    setErr(''); setMsg('');
+    if (!f) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return setErr('اختر صورة PNG أو JPG أو WebP');
+    if (f.size > 1024 * 1024) return setErr('حجم الصورة أكبر من 1 ميغابايت');
+    setFile(f); setPreview(URL.createObjectURL(f));
+  };
+  const save = async (removeLogo = false) => {
+    setBusy(true); setErr(''); setMsg('');
+    const fd = new FormData();
+    fd.set('name', name); fd.set('subtitle', subtitle);
+    if (removeLogo) fd.set('removeLogo', '1'); else if (file) fd.set('logo', file);
+    try {
+      const r = await fetch('/api/branding', { method: 'POST', headers: { 'x-admin-key': admin }, body: fd });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'حدث خطأ');
+      onBrand(j); setFile(null); setPreview(null);
+      setMsg(removeLogo ? 'تم حذف الشعار.' : 'تم الحفظ، والتغيير ظاهر للجميع الآن.');
+    } catch (e) { setErr((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const shown = preview ? { ...brand, logo: preview } : brand;
+  return (
+    <div className="item set">
+      <span className="bubble purple"><Icon name="image" /></span>
+      <div className="body">
+        <div className="ttl"><b>هوية اللوحة</b></div>
+        <small className="hint">الشعار يظهر في أعلى اللوحة وشاشة الدخول وأيقونة المتصفح. PNG أو JPG أو WebP، حتى 1 ميغابايت، ويُفضّل مربعاً بخلفية.</small>
+        <div className="brandrow">
+          <BrandLogo brand={shown} />
+          <label className="btn ghost filebtn"><Icon name="image" />{brand.logo || preview ? 'تغيير الشعار' : 'رفع شعار'}
+            <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!storage || busy} onChange={e => pick(e.target.files?.[0])} />
+          </label>
+          {brand.logo && !preview && <button className="btn ghost" disabled={busy} onClick={() => confirm('حذف الشعار والرجوع للأيقونة الافتراضية؟') && save(true)}><Icon name="alert" />حذف الشعار</button>}
+        </div>
+        <div className="row"><div className="field"><Icon name="text" /><input placeholder="اسم اللوحة (أعلى الصفحة)" maxLength={40} value={name} disabled={!storage} onChange={e => setName(e.target.value)} /></div></div>
+        <div className="row"><div className="field"><Icon name="text" /><input placeholder="عنوان شاشة الدخول" maxLength={60} value={subtitle} disabled={!storage} onChange={e => setSubtitle(e.target.value)} /></div></div>
+        <div className="row"><button className="btn" disabled={!storage || busy} onClick={() => save()}><Icon name="check" />{busy ? 'جارٍ الحفظ…' : 'حفظ الهوية'}</button></div>
+        {msg && <div className="ok">{msg}</div>}
+        {err && <p className="err">{err}</p>}
+      </div>
+    </div>
+  );
+}
+
+export function Settings({ brand, onBrand }: { brand: BrandInfo; onBrand: (b: BrandInfo) => void }) {
   const [admin, setAdmin] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [err, setErr] = useState('');
@@ -56,6 +114,7 @@ export function Settings() {
     <>
       {!data.canSave && <div className="banner"><Icon name="alert" /><div>{!data.storage ? 'الحفظ من هنا يحتاج تفعيل التخزين (Vercel Blob) أولاً. حالياً تُقرأ المفاتيح من متغيرات البيئة في Vercel فقط.' : 'المتغير SETTINGS_SECRET غير مضبوط، فلا يمكن تشفير المفاتيح.'}</div></div>}
       <div className="list">
+        <BrandCard admin={admin} storage={data.storage} brand={brand} onBrand={onBrand} />
         {data.fields.map(f => (
           <div className="item set" key={f.key}>
             <span className={`bubble ${f.source ? '' : 'gold'}`}><Icon name={f.source ? 'check' : 'key'} /></span>

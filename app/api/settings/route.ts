@@ -1,4 +1,4 @@
-import { isAdmin } from '@/lib/auth';
+import { adminGuard as guard } from '@/lib/auth';
 import { describeSettings, saveSettings, canStore, FIELDS } from '@/lib/settings';
 import { hasStore, saveSnapshot } from '@/lib/store';
 import { runCollection } from '@/lib/run';
@@ -7,15 +7,6 @@ import type { SettingsResponse } from '@/lib/types';
 // GET: حالة المفاتيح (مخفية). POST {values:{KEY: "قيمة" | null}}: حفظ أو حذف. للأدمن فقط.
 const noStore = { 'cache-control': 'no-store' };
 const status = () => ({ storage: hasStore(), secret: !!process.env.SETTINGS_SECRET, canSave: canStore() });
-
-async function guard(req: Request): Promise<Response | null> {
-  if (!process.env.ADMIN_KEY) return Response.json({ error: 'ADMIN_KEY غير مضبوط' }, { status: 503, headers: noStore });
-  if (!isAdmin(req)) {
-    await new Promise(r => setTimeout(r, 800));
-    return Response.json({ error: 'unauthorized' }, { status: 401, headers: noStore });
-  }
-  return null;
-}
 
 export async function GET(req: Request) {
   const denied = await guard(req);
