@@ -252,6 +252,7 @@ npx vercel dev     # يحتاج متغيرات البيئة في ملف .env.loc
 <!-- CHANGELOG:START -->
 | التاريخ | التحديث | بواسطة | الرمز |
 |---|---|---|---|
+| 2026-12-10 | إضافة حساب الهيئة على إنستغرام (awqaf_ly) إلى سجل الحسابات | Claude | [`5e907a0`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/5e907a0) |
 | 2026-12-10 | تشغيل الجمع فوراً بعد حفظ أي مفتاح في الإعدادات حتى يظهر أثره في اللوحة مباشرة | Claude | [`d81fb6f`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d81fb6f) |
 | 2026-12-10 | إضافة قسم الإعدادات للأدمن: حفظ مفاتيح الـ API مشفّرة على الخادم، وإظهار عنوان القسم في الشاشات الكبيرة | Claude | [`d33e2e5`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d33e2e5) |
 | 2026-12-10 | جعل سجل التحديثات التلقائي يعيد المحاولة إذا تزامن مع رفع آخر | Claude | [`bf6b3f5`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/bf6b3f5) |
