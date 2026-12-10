@@ -231,6 +231,8 @@ npx vercel dev     # يحتاج متغيرات البيئة في ملف .env.loc
 <!-- CHANGELOG:START -->
 | التاريخ | التحديث | بواسطة | الرمز |
 |---|---|---|---|
+| 2026-12-10 | جعل سجل التحديثات التلقائي يعيد المحاولة إذا تزامن مع رفع آخر | Claude | [`bf6b3f5`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/bf6b3f5) |
+| 2026-12-10 | توضيح قواعد تصنيف فيديوهات يوتيوب في README | Claude | [`a9e0c79`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/a9e0c79) |
 | 2026-12-10 | تحديثات تلقائية: قسم التحديثات في اللوحة، سجل تلقائي، وتوثيق كامل في README | Claude | [`d2c2cac`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d2c2cac) |
 | 2026-12-10 | Initial awqaf social tracker dashboard | Claude | [`ced2c9c`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/ced2c9c) |
 <!-- CHANGELOG:END -->

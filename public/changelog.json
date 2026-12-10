@@ -1,16 +1,28 @@
 {
-  "generatedAt": "2026-12-10T12:58:36.809Z",
+  "generatedAt": "2026-12-10T12:59:55.111Z",
   "entries": [
+    {
+      "sha": "bf6b3f5",
+      "author": "Claude",
+      "date": "2026-12-10T12:59:45Z",
+      "subject": "جعل سجل التحديثات التلقائي يعيد المحاولة إذا تزامن مع رفع آخر"
+    },
+    {
+      "sha": "a9e0c79",
+      "author": "Claude",
+      "date": "2026-12-10T12:58:43Z",
+      "subject": "توضيح قواعد تصنيف فيديوهات يوتيوب في README"
+    },
     {
       "sha": "d2c2cac",
       "author": "Claude",
-      "date": "2026-12-10T12:58:36+00:00",
+      "date": "2026-12-10T12:58:36Z",
       "subject": "تحديثات تلقائية: قسم التحديثات في اللوحة، سجل تلقائي، وتوثيق كامل في README"
     },
     {
       "sha": "ced2c9c",
       "author": "Claude",
-      "date": "2026-12-10T11:59:43+00:00",
+      "date": "2026-12-10T11:59:43Z",
       "subject": "Initial awqaf social tracker dashboard"
     }
   ]
