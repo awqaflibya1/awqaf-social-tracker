@@ -229,4 +229,8 @@ npx vercel dev     # يحتاج متغيرات البيئة في ملف .env.loc
 يُحدَّث هذا القسم تلقائياً مع كل تعديل يُرفع إلى المستودع.
 
 <!-- CHANGELOG:START -->
+| التاريخ | التحديث | بواسطة | الرمز |
+|---|---|---|---|
+| 2026-12-10 | تحديثات تلقائية: قسم التحديثات في اللوحة، سجل تلقائي، وتوثيق كامل في README | Claude | [`d2c2cac`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d2c2cac) |
+| 2026-12-10 | Initial awqaf social tracker dashboard | Claude | [`ced2c9c`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/ced2c9c) |
 <!-- CHANGELOG:END -->
