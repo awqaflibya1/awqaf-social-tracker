@@ -252,6 +252,7 @@ npx vercel dev     # يحتاج متغيرات البيئة في ملف .env.loc
 <!-- CHANGELOG:START -->
 | التاريخ | التحديث | بواسطة | الرمز |
 |---|---|---|---|
+| 2026-12-10 | تشغيل الجمع فوراً بعد حفظ أي مفتاح في الإعدادات حتى يظهر أثره في اللوحة مباشرة | Claude | [`d81fb6f`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d81fb6f) |
 | 2026-12-10 | إضافة قسم الإعدادات للأدمن: حفظ مفاتيح الـ API مشفّرة على الخادم، وإظهار عنوان القسم في الشاشات الكبيرة | Claude | [`d33e2e5`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d33e2e5) |
 | 2026-12-10 | جعل سجل التحديثات التلقائي يعيد المحاولة إذا تزامن مع رفع آخر | Claude | [`bf6b3f5`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/bf6b3f5) |
 | 2026-12-10 | توضيح قواعد تصنيف فيديوهات يوتيوب في README | Claude | [`a9e0c79`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/a9e0c79) |
