@@ -1,6 +1,12 @@
 {
-  "generatedAt": "2026-12-10T14:39:05.331Z",
+  "generatedAt": "2026-12-10T16:35:46.462Z",
   "entries": [
+    {
+      "sha": "9a17bf8",
+      "author": "Malbkshi",
+      "date": "2026-12-10T17:35:37+01:00",
+      "subject": "نقل اللوحة إلى Next.js وReact وTypeScript وإضافة إنستغرام (#1)"
+    },
     {
       "sha": "5e907a0",
       "author": "Claude",
