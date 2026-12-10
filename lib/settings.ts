@@ -2,7 +2,10 @@
 // ولا تُرسل كاملة إلى المتصفح أبداً. متغيرات البيئة تبقى احتياطاً إن لم يُحفظ شيء.
 import { put, get } from '@vercel/blob';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import { hasStore } from './store.js';
+import { hasStore } from './store';
+import type { SettingField } from './types';
+
+type Settings = Record<string, string>;
 
 // لإضافة مفتاح جديد: أضف سطراً هنا ثم استخدم getSetting('الاسم') في الكود.
 export const FIELDS = [
@@ -11,19 +14,19 @@ export const FIELDS = [
   { key: 'FB_PAGE_TOKEN', label: 'مفتاح صفحة فيسبوك (Page Access Token)', hint: 'طويل الأمد، بصلاحية pages_read_engagement', secret: true },
 ];
 const PATH = 'config/settings.enc';
-let cache = null, cacheAt = 0;
+let cache: Settings | null = null, cacheAt = 0;
 
 const secretKey = () => {
   const s = process.env.SETTINGS_SECRET;
   if (!s) throw new Error('SETTINGS_SECRET غير مضبوط');
   return createHash('sha256').update(s).digest();
 };
-export function encrypt(obj) {
+export function encrypt(obj: Settings): string {
   const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', secretKey(), iv);
   const data = Buffer.concat([c.update(JSON.stringify(obj), 'utf8'), c.final()]);
   return JSON.stringify({ v: 1, iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), data: data.toString('base64') });
 }
-export function decrypt(text) {
+export function decrypt(text: string): Settings {
   const { iv, tag, data } = JSON.parse(text);
   const d = createDecipheriv('aes-256-gcm', secretKey(), Buffer.from(iv, 'base64'));
   d.setAuthTag(Buffer.from(tag, 'base64'));
@@ -32,21 +35,22 @@ export function decrypt(text) {
 
 export const canStore = () => hasStore() && !!process.env.SETTINGS_SECRET;
 
-export async function loadSettings(fresh = false) {
+export async function loadSettings(fresh = false): Promise<Settings> {
   if (!canStore()) return {};
   if (!fresh && cache && Date.now() - cacheAt < 60_000) return cache;
   try {
     const r = await get(PATH, { access: 'private', useCache: false });
     cache = r?.stream ? decrypt(await new Response(r.stream).text()) : {};
   } catch (e) {
-    if (/not.?found/i.test(String(e?.message || e)) || e?.name === 'BlobNotFoundError') cache = {};
+    const err = e as Error;
+    if (/not.?found/i.test(String(err?.message || e)) || err?.name === 'BlobNotFoundError') cache = {};
     else throw e;
   }
   cacheAt = Date.now();
-  return cache;
+  return cache!;
 }
 
-export async function saveSettings(patch) {
+export async function saveSettings(patch: Record<string, string | null>): Promise<Settings> {
   const cur = { ...(await loadSettings(true)) };
   for (const [k, v] of Object.entries(patch)) {
     if (!FIELDS.some(f => f.key === k)) continue;
@@ -58,14 +62,14 @@ export async function saveSettings(patch) {
 }
 
 // القيمة المحفوظة في الإعدادات أولاً، ثم متغير البيئة.
-export async function getSetting(key) {
+export async function getSetting(key: string): Promise<string | null> {
   try { const s = await loadSettings(); if (s[key]) return s[key]; } catch {}
   return process.env[key] || null;
 }
 
-const mask = (v, secret) => !v ? null : secret ? (v.length > 8 ? '••••••' + v.slice(-4) : '••••') : v;
-export async function describeSettings() {
-  const s = await loadSettings(true).catch(() => ({}));
+const mask = (v: string | undefined, secret: boolean) => !v ? null : secret ? (v.length > 8 ? '••••••' + v.slice(-4) : '••••') : v;
+export async function describeSettings(): Promise<SettingField[]> {
+  const s: Settings = await loadSettings(true).catch(() => ({}));
   return FIELDS.map(f => ({ key: f.key, label: f.label, hint: f.hint,
     source: s[f.key] ? 'settings' : process.env[f.key] ? 'env' : null,
     preview: mask(s[f.key] || process.env[f.key], f.secret) }));

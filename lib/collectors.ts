@@ -1,7 +1,8 @@
-import { getSetting } from './settings.js';
+import { getSetting } from './settings';
+import type { AccountResult, Post } from './types';
 const UA = 'Mozilla/5.0 (compatible; AwqafTracker/0.1)';
 
-function parseCount(s) {
+function parseCount(s: string | null | undefined): number | null {
   if (!s) return null;
   s = String(s).replace(/,/g, '').trim();
   const m = s.match(/^([\d.]+)\s*([KMB])?$/i);
@@ -10,15 +11,15 @@ function parseCount(s) {
   return Math.round(parseFloat(m[1]) * mult);
 }
 
-function stripTags(s) {
+function stripTags(s: string): string {
   return s.replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
 }
 
-export async function collectTelegram(handle) {
+export async function collectTelegram(handle: string): Promise<AccountResult> {
   const html = await (await fetch(`https://t.me/s/${handle}`, { headers: { 'user-agent': UA } })).text();
   const subs = html.match(/counter_value">([^<]+)<\/span>\s*<span class="counter_type">subscribers/);
   const parts = html.split('tgme_widget_message_wrap').slice(1);
-  const posts = [];
+  const posts: Post[] = [];
   for (const p of parts) {
     const id = (p.match(/data-post="[^"/]+\/(\d+)"/) || [])[1];
     if (!id) continue;
@@ -36,8 +37,8 @@ export async function collectTelegram(handle) {
   return { followers: parseCount(subs && subs[1]), followersApprox: true, posts };
 }
 
-export async function collectYouTube(channelId) {
-  const out = { followers: null, totalViews: null, videoCount: null, posts: [] };
+export async function collectYouTube(channelId: string): Promise<AccountResult & { posts: Post[] }> {
+  const out: AccountResult & { posts: Post[] } = { followers: null, totalViews: null, videoCount: null, posts: [] };
   const key = await getSetting('YOUTUBE_API_KEY');
   if (key) {
     const r = await (await fetch(`https://www.googleapis.com/youtube/v3/channels?part=statistics&id=${channelId}&key=${key}`)).json();
@@ -46,7 +47,7 @@ export async function collectYouTube(channelId) {
   }
   const xml = await (await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, { headers: { 'user-agent': UA } })).text();
   for (const e of xml.split('<entry>').slice(1)) {
-    const id = (e.match(/<yt:videoId>([^<]+)/) || [])[1];
+    const id = (e.match(/<yt:videoId>([^<]+)/) || [])[1] || '';
     const title = stripTags((e.match(/<title>([^<]*)/) || [])[1] || '');
     out.posts.push({
       id, url: `https://www.youtube.com/watch?v=${id}`,
@@ -60,13 +61,13 @@ export async function collectYouTube(channelId) {
   return out;
 }
 
-function classifyTitle(t) {
+function classifyTitle(t: string): string {
   if (/تلاوة|مسابقة|جائزة|قراءة/.test(t)) return 'recitation';
   if (/تفسير|درس|شرح|محاضرة|خطبة|ندوة/.test(t)) return 'lesson';
   return 'video';
 }
 
-export async function collectFacebook() {
+export async function collectFacebook(): Promise<AccountResult> {
   const id = await getSetting('FB_PAGE_ID'), token = await getSetting('FB_PAGE_TOKEN');
   if (!id || !token) return { skipped: 'أضف مفتاح فيسبوك من قسم الإعدادات' };
   const v = process.env.FB_GRAPH_VERSION || 'v23.0';
@@ -75,7 +76,7 @@ export async function collectFacebook() {
   if (page.error) return { error: page.error.message };
   const fields = 'id,created_time,message,permalink_url,status_type,reactions.summary(true).limit(0),comments.summary(true).limit(0),shares';
   const res = await (await fetch(`${base}/${id}/posts?fields=${encodeURIComponent(fields)}&limit=50&access_token=${token}`)).json();
-  const posts = (res.data || []).map(p => {
+  const posts: Post[] = (res.data || []).map((p: any) => {
     const reactions = p.reactions?.summary?.total_count || 0, comments = p.comments?.summary?.total_count || 0, shares = p.shares?.count || 0;
     const st = p.status_type || '';
     const type = /video/.test(st) ? 'video' : /photo/.test(st) ? 'photo' : /link|shared/.test(st) ? 'link' : 'text';

@@ -1,0 +1,27 @@
+export type Platform = 'facebook' | 'telegram' | 'youtube' | 'x' | 'instagram' | 'website';
+export type Status = 'official' | 'branch' | 'unclear' | 'excluded';
+export type Collector = 'facebook' | 'telegram' | 'youtube' | null;
+
+export interface Account {
+  id: string; platform: Platform; name: string; handle: string; url: string;
+  status: Status; collect: Collector; channelId?: string;
+}
+
+export interface Post {
+  id: string; url: string; date: string | null; views: number | null; type: string; text: string;
+  likes?: number; engagement?: number; reactions?: number; comments?: number; shares?: number;
+}
+
+export interface AccountResult {
+  followers?: number | null; followersApprox?: boolean; totalViews?: number | null; videoCount?: number | null;
+  posts?: Post[]; error?: string; skipped?: string;
+}
+
+export interface Snapshot { date: string; collectedAt: string; accounts: Record<string, AccountResult>; }
+
+export interface DataResponse { accounts: Account[]; snapshots: Snapshot[]; storage: boolean; live: boolean; }
+
+export interface SettingField { key: string; label: string; hint: string; source: 'settings' | 'env' | null; preview: string | null; }
+export interface SettingsResponse { storage: boolean; secret: boolean; canSave: boolean; fields: SettingField[]; }
+
+export interface ChangeEntry { sha: string; author: string; date: string; subject: string; }
