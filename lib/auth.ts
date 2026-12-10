@@ -19,3 +19,14 @@ export function authorized(req: Request): boolean {
 export function isAdmin(req: Request): boolean {
   return same(req.headers.get('x-admin-key'), process.env.ADMIN_KEY);
 }
+
+// حارس مسارات الأدمن: يرجع رداً بالرفض، أو null إن كان المفتاح صحيحاً.
+export async function adminGuard(req: Request): Promise<Response | null> {
+  const h = { 'cache-control': 'no-store' };
+  if (!process.env.ADMIN_KEY) return Response.json({ error: 'ADMIN_KEY غير مضبوط' }, { status: 503, headers: h });
+  if (!isAdmin(req)) {
+    await new Promise(r => setTimeout(r, 800));
+    return Response.json({ error: 'unauthorized' }, { status: 401, headers: h });
+  }
+  return null;
+}

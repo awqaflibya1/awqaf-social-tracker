@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { Login } from './Login';
+import { BrandLogo, DEFAULT_BRAND, useBrandHead, type BrandInfo } from './Brand';
 import { Sidebar, type View } from './Sidebar';
 import { Home } from './views/Home';
 import { StatsView } from './views/Stats';
@@ -18,7 +19,7 @@ const SECTIONS: Record<Exclude<View, 'stats'>, [string, string, string]> = {
   posts: ['award', 'أفضل المنشورات', 'الأعلى وصولاً خلال آخر 7 أيام'],
   accounts: ['list', 'سجل الحسابات', 'الحسابات الرسمية والفروع'],
   updates: ['commit', 'التحديثات', 'سجل التعديلات على اللوحة'],
-  settings: ['gear', 'الإعدادات', 'مفاتيح الربط مع المنصات · للأدمن فقط'],
+  settings: ['gear', 'الإعدادات', 'الهوية ومفاتيح الربط · للأدمن فقط'],
 };
 const KEY = 'awqafKey';
 
@@ -30,6 +31,9 @@ export function Dashboard() {
   const [view, setView] = useState<View>('home');
   const [current, setCurrent] = useState('tg-main');
   const [spinning, setSpinning] = useState(false);
+  const [brand, setBrand] = useState<BrandInfo>(DEFAULT_BRAND);
+  useBrandHead(brand);
+  useEffect(() => { fetch('/api/branding', { cache: 'no-store' }).then(r => r.json()).then(setBrand).catch(() => {}); }, []);
 
   const load = useCallback(async () => {
     const key = localStorage.getItem(KEY);
@@ -53,7 +57,7 @@ export function Dashboard() {
   const go = (v: View, id?: string) => { setView(v); if (id) setCurrent(id); scrollTo({ top: 0, behavior: 'smooth' }); };
 
   if (state === 'loading') return null;
-  if (state === 'login' || !data) return <Login error={err} onSubmit={k => { localStorage.setItem(KEY, k); setErr(''); load(); }} />;
+  if (state === 'login' || !data) return <Login brand={brand} error={err} onSubmit={k => { localStorage.setItem(KEY, k); setErr(''); load(); }} />;
 
   const collected = data.accounts.filter(a => a.collect);
   const last = data.snapshots.at(-1);
@@ -65,8 +69,8 @@ export function Dashboard() {
   return (
     <div id="app">
       <header className="appbar">
-        <div className="logo"><Icon name="moon" /></div>
-        <div className="t"><h1>متابعة الأوقاف</h1><small>{last ? `آخر تحديث ${dateTime(last.collectedAt)}` : 'لم تُجمع بيانات بعد'}</small></div>
+        <BrandLogo brand={brand} />
+        <div className="t"><h1>{brand.name}</h1><small>{last ? `آخر تحديث ${dateTime(last.collectedAt)}` : 'لم تُجمع بيانات بعد'}</small></div>
         <button className={`iconbtn ${spinning ? 'spin' : ''}`} title="تحديث" onClick={load}><Icon name="refresh" /></button>
       </header>
       <div className="layout">
@@ -79,7 +83,7 @@ export function Dashboard() {
             {view === 'posts' && <Posts data={data} collected={collected} />}
             {view === 'accounts' && <Accounts data={data} onLogout={() => { localStorage.removeItem(KEY); setState('login'); }} />}
             {view === 'updates' && <Updates changes={changes} />}
-            {view === 'settings' && <Settings />}
+            {view === 'settings' && <Settings brand={brand} onBrand={setBrand} />}
           </section>
         </div>
       </div>
