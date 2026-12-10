@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#14574a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>متابعة الأوقاف</title>
+<style>
+:root{--bg:#f2f4f3;--card:#fff;--ink:#17201d;--muted:#6b7672;--line:#e5e9e7;--brand:#14574a;--brand2:#1f7a66;--gold:#c9a227;--up:#178a5a;--down:#c0392b;
+--tg:#229ED9;--yt:#E53935;--fb:#1877F2;--x:#111;--web:#6b7280;--radius:18px}
+[hidden]{display:none!important}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:"Noto Kufi Arabic","SF Arabic","Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.appbar{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 12px rgba(0,0,0,.12)}
+.logo{width:42px;height:42px;border-radius:14px;background:rgba(255,255,255,.16);display:grid;place-items:center}
+.logo svg.i{width:24px;height:24px;color:var(--gold)}
+.appbar .t{flex:1;min-width:0}
+.appbar h1{margin:0;font-size:17px}
+.appbar small{display:block;opacity:.8;font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{width:40px;height:40px;border-radius:12px;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer}
+.iconbtn.spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 14px calc(96px + env(safe-area-inset-bottom))}
+.view{display:none;gap:14px}.view.on{display:grid}
+.hero{background:linear-gradient(135deg,#0f4a3e,#1f7a66);color:#fff;border-radius:var(--radius);padding:18px;display:flex;align-items:center;gap:14px;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;inset:auto -40px -60px auto;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.07)}
+.hero .ic{width:54px;height:54px;border-radius:16px;background:rgba(255,255,255,.15);display:grid;place-items:center}
+.hero .ic svg.i{width:28px;height:28px}
+.hero .lbl{opacity:.85;font-size:13px}.hero .big{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+.hero .sub{font-size:12px;opacity:.85}
+.sec-title{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;margin:6px 2px 0}
+.sec-title svg.i{color:var(--brand2)}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:700px){.tiles{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1000px){.tiles.t4{grid-template-columns:repeat(4,1fr)}}
+.tile{background:var(--card);border-radius:var(--radius);padding:14px;box-shadow:0 1px 3px rgba(16,40,32,.06);display:grid;gap:8px;align-content:start}
+.tile .top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.bubble{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:#e8f3ef;color:var(--brand2)}
+.bubble.tg{background:#e4f4fc;color:var(--tg)}.bubble.yt{background:#fdeaea;color:var(--yt)}.bubble.fb{background:#e7f0fe;color:var(--fb)}.bubble.x{background:#eee;color:var(--x)}.bubble.web{background:#f0f1f3;color:var(--web)}
+.bubble.gold{background:#fbf3dc;color:#a7830f}.bubble.blue{background:#e9effd;color:#3557c5}.bubble.purple{background:#efeafd;color:#6a46c9}.bubble.orange{background:#fdeee3;color:#c4621d}
+.tile .lbl{color:var(--muted);font-size:12.5px}
+.tile .val{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}
+.tile .val small{font-size:12px;font-weight:600;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:#f0f2f1;color:var(--muted)}
+.chip svg.i{width:14px;height:14px}
+.chip.up{background:#e3f5ec;color:var(--up)}.chip.down{background:#fbe9e7;color:var(--down)}
+.card{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:0 1px 3px rgba(16,40,32,.06)}
+.card h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14.5px}
+.card h3 .bubble{width:32px;height:32px;border-radius:10px}.card h3 .bubble svg.i{width:17px;height:17px}
+.grid2{display:grid;gap:14px}@media(min-width:900px){.grid2{grid-template-columns:1fr 1fr}}
+.seg{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.seg button{display:flex;align-items:center;gap:6px;border:0;background:var(--card);padding:10px 14px;border-radius:14px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;box-shadow:0 1px 3px rgba(16,40,32,.06);white-space:nowrap}
+.seg button.on{background:var(--brand);color:#fff}
+.bars{display:grid;gap:9px}
+.bar{display:grid;grid-template-columns:minmax(90px,140px) 1fr 54px;gap:8px;align-items:center;font-size:12.5px}
+.bar .k{display:flex;align-items:center;gap:6px;color:var(--ink)}.bar .k svg.i{width:16px;height:16px;color:var(--muted)}
+.bar .track{background:#eef1f0;border-radius:99px;height:10px;overflow:hidden}
+.bar .fill{background:linear-gradient(90deg,var(--brand2),#33a385);height:100%;border-radius:99px}
+.bar .n{text-align:left;font-variant-numeric:tabular-nums;font-weight:600}
+.cols{display:flex;align-items:flex-end;gap:5px;height:150px;padding-top:8px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.col .b{width:100%;max-width:26px;background:linear-gradient(180deg,#33a385,var(--brand2));border-radius:7px 7px 3px 3px;min-height:3px}
+.col .b.zero{background:#e5e9e7}
+.col span{font-size:10px;color:var(--muted)}.col em{font-style:normal;font-size:10.5px;font-weight:700}
+.list{display:grid;gap:10px}
+.item{background:var(--card);border-radius:16px;padding:12px;display:flex;gap:12px;align-items:center;box-shadow:0 1px 3px rgba(16,40,32,.06);text-decoration:none;color:inherit}
+.item .rank{width:26px;text-align:center;font-weight:800;color:var(--gold)}
+.item .body{flex:1;min-width:0}
+.item .ttl{font-size:13px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.item .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.item .end{display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--brand)}
+.item .end svg.i{width:16px;height:16px;color:var(--muted)}
+.st-official{background:#e3f5ec;color:var(--up)}.st-branch{background:#e9effd;color:#3557c5}.st-unclear{background:#fbf3dc;color:#8a6d0b}
+.empty{color:var(--muted);font-size:13px;display:flex;align-items:center;gap:8px}
+.banner{display:flex;gap:10px;align-items:flex-start;background:#fbf3dc;color:#6e560a;border-radius:14px;padding:12px;font-size:12.5px;line-height:1.6}
+.note{color:var(--muted);font-size:11.5px;margin:10px 2px 0;line-height:1.6}
+.layout{display:block}
+nav.side{position:fixed;bottom:0;inset-inline:0;z-index:6;background:rgba(255,255,255,.97);backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
+nav.side .grp,nav.side .plat,nav.side .cnt{display:none}
+nav.side button{flex:1;max-width:120px;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;font-size:11px;color:var(--muted);cursor:pointer;padding:4px 0}
+nav.side button .pill{width:52px;height:30px;border-radius:15px;display:grid;place-items:center}
+nav.side button.on{color:var(--brand);font-weight:700}nav.side button.on .pill{background:#dff0ea}
+@media(min-width:760px){
+ .layout{display:grid;grid-template-columns:240px 1fr;align-items:start}
+ nav.side{position:sticky;top:70px;height:calc(100vh - 70px);flex-direction:column;justify-content:flex-start;gap:4px;padding:16px 12px;border-top:0;border-inline-end:1px solid var(--line);background:#fff;overflow-y:auto}
+ nav.side .grp{display:block;font-size:11.5px;color:var(--muted);font-weight:700;margin:12px 10px 4px}
+ nav.side .plat{display:flex}nav.side .mobile-only{display:none}
+ nav.side button{flex:none;max-width:none;width:100%;flex-direction:row;gap:10px;font-size:13.5px;padding:6px 8px;border-radius:14px;text-align:start}
+ nav.side button .pill{width:38px;height:38px;border-radius:12px;background:#f2f4f3}
+ nav.side button .pill.tg{color:var(--tg)}nav.side button .pill.yt{color:var(--yt)}nav.side button .pill.fb{color:var(--fb)}
+ nav.side button.on{background:#e8f3ef}nav.side button.on .pill{background:var(--brand);color:#fff}
+ nav.side button .cnt{display:inline;margin-inline-start:auto;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+ .wrap{padding-bottom:30px;margin:0;max-width:none}
+ #seg{display:none}
+ .panel-head{display:flex}
+}
+.panel-head{display:none;align-items:center;gap:12px;margin-bottom:2px}
+.panel-head .bubble{width:46px;height:46px;border-radius:15px}.panel-head .bubble svg.i{width:24px;height:24px}
+.panel-head h2{margin:0;font-size:18px}.panel-head small{color:var(--muted);font-size:12px}
+#login{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#0f4a3e,#1f7a66)}
+#login .box{background:#fff;border-radius:24px;padding:26px;width:100%;max-width:360px;display:grid;gap:14px;text-align:center}
+#login .logo{margin:0 auto;background:#e8f3ef;width:64px;height:64px;border-radius:20px}#login .logo svg.i{width:32px;height:32px;color:var(--brand)}
+#login h2{margin:0;font-size:18px}
+#login .field{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:14px;padding:0 12px;color:var(--muted)}
+#login input{flex:1;border:0;outline:0;padding:13px 0;font:inherit;background:none}
+#login button{border:0;border-radius:14px;padding:13px;font:inherit;font-weight:700;background:var(--brand);color:#fff;cursor:pointer;display:flex;gap:8px;justify-content:center;align-items:center}
+#err{color:var(--down);font-size:12.5px;min-height:1em;margin:0}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <div class="box">
+    <div class="logo" data-i="moon"></div>
+    <h2>متابعة حسابات الأوقاف</h2>
+    <div class="field"><span data-i="lock"></span><input id="key" type="password" placeholder="مفتاح الدخول" autocomplete="current-password"></div>
+    <button id="go"><span data-i="login"></span>دخول</button>
+    <p id="err"></p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="appbar">
+    <div class="logo" data-i="moon"></div>
+    <div class="t"><h1>متابعة الأوقاف</h1><small id="sub">الهيئة العامة للأوقاف والشؤون الإسلامية</small></div>
+    <button class="iconbtn" id="refresh" title="تحديث" data-i="refresh"></button>
+  </header>
+
+  <div class="layout">
+  <nav class="side" id="side"></nav>
+  <div class="wrap">
+    <div class="panel-head" id="phead"></div>
+    <section class="view on" id="v-home">
+      <div id="banner"></div>
+      <div class="hero"><div class="ic" data-i="users"></div><div><div class="lbl">إجمالي المتابعين المرصودين</div><div class="big" id="totalFollowers">—</div><div class="sub" id="totalSub"></div></div></div>
+      <div class="sec-title"><span data-i="grid"></span>المنصات</div>
+      <div class="tiles" id="platTiles"></div>
+      <div class="sec-title"><span data-i="activity"></span>مؤشرات آخر 7 أيام</div>
+      <div class="tiles t4" id="kpis"></div>
+    </section>
+
+    <section class="view" id="v-stats">
+      <div class="seg" id="seg"></div>
+      <div class="tiles t4" id="pkpis"></div>
+      <div class="card"><h3><span class="bubble" data-i="calendar"></span>المنشورات يومياً · آخر 14 يوماً</h3><div class="cols" id="perday"></div></div>
+      <div class="grid2">
+        <div class="card"><h3><span class="bubble purple" data-i="layers"></span>متوسط الوصول حسب نوع المحتوى</h3><div class="bars" id="bytype"></div></div>
+        <div class="card"><h3><span class="bubble orange" data-i="clock"></span>متوسط الوصول حسب ساعة النشر</h3><div class="bars" id="byhour"></div></div>
+      </div>
+      <p class="note" id="reachnote"></p>
+    </section>
+
+    <section class="view" id="v-posts">
+      <div class="sec-title"><span data-i="award"></span>أفضل 10 منشورات · آخر 7 أيام</div>
+      <div class="list" id="top"></div>
+      <p class="note">المنشورات الأحدث لم تأخذ وقتها الكامل بعد، فقارن بين منشورات متقاربة في العمر.</p>
+    </section>
+
+    <section class="view" id="v-accounts">
+      <div class="sec-title"><span data-i="list"></span>سجل الحسابات</div>
+      <div class="list" id="registry"></div>
+      <button class="item" id="logout" style="border:0;font:inherit;cursor:pointer;justify-content:center;color:var(--down)"><span data-i="logout"></span>تسجيل الخروج</button>
+    </section>
+  </div>
+  </div>
+</div>
+
+<script>
+const P = {
+ users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+ eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+ percent:'<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+ calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+ clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+ star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+ file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+ home:'<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+ chart:'<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+ list:'<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+ grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
+ refresh:'<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
+ up:'<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
+ down:'<polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/>',
+ flat:'<line x1="5" y1="12" x2="19" y2="12"/>',
+ image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+ album:'<rect x="7" y="7" width="14" height="14" rx="2"/><path d="M3 17V5a2 2 0 0 1 2-2h12"/>',
+ video:'<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
+ short:'<rect x="6" y="2" width="12" height="20" rx="3"/><polygon points="10 9 15 12 10 15 10 9"/>',
+ link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+ text:'<line x1="17" y1="10" x2="3" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="17" y1="18" x2="3" y2="18"/>',
+ book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+ mic:'<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/>',
+ check:'<polyline points="20 6 9 17 4 12"/>',
+ alert:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+ pen:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+ lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+ login:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/>',
+ logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+ ext:'<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+ layers:'<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+ award:'<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
+ activity:'<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+ moon:'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+ heart:'<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/>',
+ telegram:'<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>',
+ youtube:'<path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"/><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"/>',
+ facebook:'<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>',
+ x:'<path d="M4 4l11.7 16H20L8.3 4z"/><path d="M4 20l6.8-6.8M13.2 10.8L20 4"/>',
+ website:'<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'
+};
+const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || P.file}</svg>`;
+const hydrate = root => root.querySelectorAll('[data-i]').forEach(el => { if (!el.dataset.done) { el.insertAdjacentHTML('afterbegin', ic(el.dataset.i)); el.dataset.done = 1; } });
+hydrate(document);
+
+const PLAT = { telegram:'تيليجرام', youtube:'يوتيوب', facebook:'فيسبوك', x:'X', website:'الموقع' };
+const PCLS = { telegram:'tg', youtube:'yt', facebook:'fb', x:'x', website:'web' };
+const STATUS = { official:'رسمي', branch:'فرع', unclear:'غير واضح', excluded:'مستبعد' };
+const TYPE = { text:'نص', photo:'صورة', album:'ألبوم صور', video:'فيديو', short:'مقطع قصير', link:'رابط', file:'ملف', recitation:'تلاوة', lesson:'درس / محاضرة' };
+const TICON = { text:'text', photo:'image', album:'album', video:'video', short:'short', link:'link', file:'file', recitation:'mic', lesson:'book' };
+const fmt = n => n == null || Number.isNaN(n) ? '—' : Number(n).toLocaleString('ar-LY');
+const reachOf = p => p.views != null ? p.views : (p.engagement ?? null);
+const esc = s => String(s || '').replace(/&#33;/g, '!').replace(/[<>&"]/g, c => ({ '<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;' }[c]));
+const avgOf = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const DAY = 864e5;
+let DATA, current = 'tg-main', view = 'home';
+
+if (location.hash.startsWith('#k=')) { localStorage.setItem('awqafKey', decodeURIComponent(location.hash.slice(3))); history.replaceState(null, '', location.pathname); }
+async function load(btn) {
+  const key = localStorage.getItem('awqafKey');
+  if (!key) { show('login'); return; }
+  btn && btn.classList.add('spin');
+  try {
+    const r = await fetch('/api/data', { headers: { 'x-access-key': key } });
+    if (r.status === 401) { localStorage.removeItem('awqafKey'); show('login'); document.getElementById('err').textContent = 'المفتاح غير صحيح'; return; }
+    DATA = await r.json();
+    show('app'); render();
+  } finally { btn && btn.classList.remove('spin'); }
+}
+function show(id) { document.getElementById('login').hidden = id !== 'login'; document.getElementById('app').hidden = id !== 'app'; }
+document.getElementById('go').onclick = () => { localStorage.setItem('awqafKey', document.getElementById('key').value.trim()); document.getElementById('err').textContent = ''; load(); };
+document.getElementById('key').onkeydown = e => { if (e.key === 'Enter') document.getElementById('go').click(); };
+document.getElementById('refresh').onclick = e => load(e.currentTarget);
+document.getElementById('logout').onclick = () => { localStorage.removeItem('awqafKey'); show('login'); };
+const SECTIONS = { home:['home','الرئيسية','نظرة عامة على كل المنصات'], posts:['award','أفضل المنشورات','الأعلى وصولاً خلال آخر 7 أيام'], accounts:['list','سجل الحسابات','الحسابات الرسمية والفروع'], stats:['chart','التحليل','تفاصيل المنصة المختارة'] };
+function go(v, id) {
+  view = v; if (id) current = id;
+  document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + view));
+  render(); scrollTo({ top: 0, behavior: 'smooth' });
+}
+function buildSide(collected) {
+  const btn = (v, icon, label, extra = '', cls = '', id = '') => `<button class="${cls} ${view === v && (!id || id === current) ? 'on' : ''}" data-v="${v}" data-id="${id}"><span class="pill ${id ? PCLS[DATA.accounts.find(a => a.id === id).platform] : ''}">${ic(icon)}</span><span>${label}</span>${extra}</button>`;
+  const side = document.getElementById('side');
+  side.innerHTML = '<div class="grp">عام</div>' + btn('home', 'home', 'الرئيسية') +
+    btn('stats', 'chart', 'التحليل', '', 'mobile-only') +
+    btn('posts', 'award', 'أفضل المنشورات') + btn('accounts', 'list', 'سجل الحسابات', `<span class="cnt">${fmt(DATA.accounts.length)}</span>`) +
+    '<div class="grp">المنصات</div>' + collected.map(a => { const f = series(a.id).at(-1)?.d.followers; return btn('stats', a.platform, PLAT[a.platform], `<span class="cnt">${f != null ? fmt(f) : ''}</span>`, 'plat', a.id); }).join('');
+  side.querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.v, b.dataset.id || null));
+}
+function panelHead() {
+  const el = document.getElementById('phead');
+  if (view === 'stats') { const a = DATA.accounts.find(x => x.id === current); el.innerHTML = `<span class="bubble ${PCLS[a.platform]}">${ic(a.platform)}</span><div><h2>${PLAT[a.platform]}</h2><small>${a.handle} · ${a.name}</small></div>`; }
+  else { const [i, t, d] = SECTIONS[view]; el.innerHTML = `<span class="bubble">${ic(i)}</span><div><h2>${t}</h2><small>${d}</small></div>`; }
+}
+
+function series(id) { return DATA.snapshots.map(s => ({ date: s.date, d: s.accounts[id] })).filter(x => x.d && !x.d.error && !x.d.skipped); }
+function mergedPosts(id) { const m = new Map(); for (const s of series(id)) for (const p of (s.d.posts || [])) m.set(p.id, p); return [...m.values()].filter(p => p.date); }
+const libyaDate = t => new Date(t).toLocaleDateString('en-CA', { timeZone:'Africa/Tripoli' });
+const libyaHour = t => +new Date(t).toLocaleString('en-GB', { timeZone:'Africa/Tripoli', hour:'2-digit', hour12:false });
+const hourLbl = h => `${String(h).padStart(2,'0')}:00`;
+
+function tile(icon, cls, label, value, extra = '') {
+  return `<div class="tile"><div class="top"><span class="bubble ${cls}">${ic(icon)}</span>${extra}</div><div class="lbl">${label}</div><div class="val">${value}</div></div>`;
+}
+function deltaChip(delta) {
+  if (delta == null) return '';
+  const c = delta > 0 ? 'up' : delta < 0 ? 'down' : '';
+  return `<span class="chip ${c}">${ic(delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat')}${delta > 0 ? '+' : ''}${fmt(delta)}</span>`;
+}
+function bars(el, rows) {
+  const max = Math.max(1, ...rows.map(r => r.v));
+  el.innerHTML = rows.length ? rows.map(r => `<div class="bar"><span class="k">${r.i ? ic(r.i) : ''}${r.k}</span><div class="track"><div class="fill" style="width:${(r.v / max * 100).toFixed(1)}%"></div></div><span class="n">${fmt(Math.round(r.v))}</span></div>`).join('') : `<p class="empty">${ic('alert')}لا توجد بيانات بعد.</p>`;
+}
+function stats(id) {
+  const posts = mergedPosts(id), withReach = posts.filter(p => reachOf(p) != null);
+  const followers = series(id).at(-1)?.d.followers ?? null;
+  const recent = withReach.filter(p => Date.now() - new Date(p.date) <= 7 * DAY);
+  const byType = {}, byHour = {};
+  for (const p of withReach) { (byType[p.type] ??= []).push(reachOf(p)); (byHour[libyaHour(p.date)] ??= []).push(reachOf(p)); }
+  const best = o => Object.entries(o).filter(([, v]) => v.length >= 2).map(([k, v]) => [k, avgOf(v)]).sort((a, b) => b[1] - a[1])[0];
+  return { posts, withReach, followers, recent, byType, byHour, avg: avgOf(withReach.map(reachOf)), bestType: best(byType), bestHour: best(byHour) };
+}
+
+function render() {
+  const collected = DATA.accounts.filter(a => a.collect);
+  const last = DATA.snapshots.at(-1);
+  document.getElementById('sub').textContent = last ? `آخر تحديث ${new Date(last.collectedAt).toLocaleString('ar-LY', { timeZone:'Africa/Tripoli', dateStyle:'medium', timeStyle:'short' })}` : 'لم تُجمع بيانات بعد';
+  document.getElementById('banner').innerHTML = DATA.storage ? '' : `<div class="banner">${ic('alert')}<div>الأرقام تُقرأ مباشرة الآن ولا يُحفظ تاريخها بعد، لذلك لا تظهر نسب النمو. ستظهر بعد تفعيل التخزين.</div></div>`;
+
+  buildSide(collected); panelHead();
+  // الرئيسية
+  let total = 0, totalCount = 0;
+  document.getElementById('platTiles').innerHTML = collected.map(a => {
+    const s = series(a.id), cur = s.at(-1)?.d, raw = last?.accounts?.[a.id];
+    if (cur?.followers != null) { total += cur.followers; totalCount++; }
+    const wk = s.find(x => (new Date(s.at(-1)?.date) - new Date(x.date)) <= 7 * DAY && x.d.followers != null)?.d.followers;
+    const delta = cur?.followers != null && wk != null && s.length > 1 ? cur.followers - wk : null;
+    const val = cur?.followers != null ? fmt(cur.followers) + (cur.followersApprox ? ' <small>تقريباً</small>' : '') : `<small>${raw?.skipped ? 'بانتظار الربط' : raw?.error ? 'تعذّرت القراءة' : 'يحتاج مفتاح API'}</small>`;
+    return tile(a.platform, PCLS[a.platform], `${PLAT[a.platform]} · المتابعون`, val, deltaChip(delta));
+  }).join('');
+  document.getElementById('totalFollowers').textContent = fmt(total);
+  document.getElementById('totalSub').textContent = `من ${fmt(totalCount)} منصة تُقرأ أرقامها الآن`;
+
+  const all = collected.map(a => ({ a, s: stats(a.id) }));
+  const recentAll = all.flatMap(x => x.s.recent);
+  const today = libyaDate(Date.now());
+  const postsToday = all.reduce((n, x) => n + x.s.posts.filter(p => libyaDate(p.date) === today).length, 0);
+  const posts7 = all.reduce((n, x) => n + x.s.posts.filter(p => Date.now() - new Date(p.date) <= 7 * DAY).length, 0);
+  const tg = all.find(x => x.a.id === 'tg-main')?.s;
+  document.getElementById('kpis').innerHTML =
+    tile('file', 'blue', 'منشورات آخر 7 أيام', fmt(posts7)) +
+    tile('calendar', 'purple', 'منشورات اليوم', fmt(postsToday)) +
+    tile('eye', '', 'متوسط المشاهدات للمنشور', fmt(recentAll.length ? Math.round(avgOf(recentAll.map(reachOf))) : null)) +
+    tile('percent', 'gold', 'نسبة الوصول في تيليجرام', tg?.avg && tg.followers ? (tg.avg / tg.followers * 100).toFixed(1) + '٪' : '—') +
+    tile('clock', 'orange', 'أفضل ساعة للنشر', tg?.bestHour ? hourLbl(tg.bestHour[0]) : '—') +
+    tile(TICON[tg?.bestType?.[0]] || 'star', 'gold', 'أفضل نوع محتوى', tg?.bestType ? TYPE[tg.bestType[0]] || tg.bestType[0] : '—');
+
+  // التحليل
+  document.getElementById('seg').innerHTML = collected.map(a => `<button class="${a.id === current ? 'on' : ''}" data-id="${a.id}">${ic(a.platform)}${PLAT[a.platform]}</button>`).join('');
+  document.querySelectorAll('#seg button').forEach(b => b.onclick = () => { current = b.dataset.id; render(); });
+  const acc = DATA.accounts.find(a => a.id === current), s = stats(current);
+  const metric = acc.platform === 'facebook' ? 'التفاعل' : 'المشاهدات';
+  const days = [...Array(14)].map((_, i) => libyaDate(Date.now() - (13 - i) * DAY));
+  const perDay = days.map(d => ({ d, n: s.posts.filter(p => libyaDate(p.date) === d).length }));
+  const span = s.posts.length ? Math.max(1, (Date.now() - Math.min(...s.posts.map(p => +new Date(p.date)))) / DAY) : null;
+  document.getElementById('pkpis').innerHTML =
+    tile('users', PCLS[acc.platform], 'المتابعون', fmt(s.followers)) +
+    tile('eye', '', `متوسط ${metric} للمنشور`, fmt(s.avg && Math.round(s.avg))) +
+    tile('percent', 'gold', 'نسبة الوصول إلى المتابعين', s.avg && s.followers ? (s.avg / s.followers * 100).toFixed(1) + '٪' : '—') +
+    tile('activity', 'blue', 'متوسط المنشورات يومياً', span ? (s.posts.length / span).toFixed(1) : '—');
+  const maxD = Math.max(1, ...perDay.map(x => x.n));
+  document.getElementById('perday').innerHTML = perDay.map(x => `<div class="col"><em>${x.n || ''}</em><div class="b ${x.n ? '' : 'zero'}" style="height:${(x.n / maxD * 100).toFixed(0)}%"></div><span>${+x.d.slice(8)}</span></div>`).join('');
+  bars(document.getElementById('bytype'), Object.entries(s.byType).map(([k, v]) => ({ i: TICON[k], k: `${TYPE[k] || k} (${v.length})`, v: avgOf(v) })).sort((a, b) => b.v - a.v));
+  bars(document.getElementById('byhour'), Object.keys(s.byHour).map(Number).sort((a, b) => a - b).map(h => ({ i: 'clock', k: `${hourLbl(h)} (${s.byHour[h].length})`, v: avgOf(s.byHour[h]) })));
+  document.getElementById('reachnote').textContent = `محسوب من ${fmt(s.withReach.length)} منشوراً مسجّلاً. الرقم بين القوسين هو عدد المنشورات.` + (acc.platform === 'facebook' ? ' في فيسبوك نقيس مجموع التفاعلات والتعليقات والمشاركات.' : '');
+
+  // الأفضل
+  const top = collected.flatMap(a => mergedPosts(a.id).map(p => ({ ...p, plat: a.platform }))).filter(p => Date.now() - new Date(p.date) <= 7 * DAY && reachOf(p) != null).sort((a, b) => reachOf(b) - reachOf(a)).slice(0, 10);
+  document.getElementById('top').innerHTML = top.length ? top.map((p, i) => `<a class="item" href="${p.url}" target="_blank" rel="noopener"><span class="rank">${i + 1}</span><span class="bubble ${PCLS[p.plat]}">${ic(p.plat)}</span><div class="body"><div class="ttl">${esc(p.text).slice(0, 140) || '(بدون نص)'}</div><div class="meta"><span class="chip">${ic(TICON[p.type] || 'file')}${TYPE[p.type] || p.type}</span><span class="chip">${ic('calendar')}${new Date(p.date).toLocaleDateString('ar-LY', { timeZone:'Africa/Tripoli', day:'numeric', month:'short' })}</span><span class="chip">${ic('clock')}${hourLbl(libyaHour(p.date))}</span></div></div><div class="end">${ic(p.plat === 'facebook' ? 'heart' : 'eye')}${fmt(reachOf(p))}</div></a>`).join('') : `<p class="empty">${ic('alert')}لا توجد بيانات بعد.</p>`;
+
+  // الحسابات
+  document.getElementById('registry').innerHTML = DATA.accounts.map(a => {
+    const st = last?.accounts?.[a.id];
+    const [cIcon, cText] = !a.collect ? ['pen', 'متابعة يدوية'] : st?.error ? ['alert', 'تعذّرت القراءة'] : st?.skipped ? ['lock', 'بانتظار الربط'] : ['check', 'جمع تلقائي'];
+    return `<a class="item" href="${a.url}" target="_blank" rel="noopener"><span class="bubble ${PCLS[a.platform]}">${ic(a.platform)}</span><div class="body"><div class="ttl"><b>${a.name}</b></div><div class="meta"><span class="chip st-${a.status}">${STATUS[a.status]}</span><span class="chip">${ic(cIcon)}${cText}</span></div></div><div class="end">${ic('ext')}</div></a>`;
+  }).join('');
+}
+load();
+</script>
+</body>
+</html>
