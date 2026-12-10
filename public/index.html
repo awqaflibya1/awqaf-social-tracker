@@ -94,7 +94,7 @@ nav.side button.on{color:var(--brand);font-weight:700}nav.side button.on .pill{b
  nav.side button .cnt{display:inline;margin-inline-start:auto;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
  .wrap{padding-bottom:30px;margin:0;max-width:none}
  #seg{display:none}
- .panel-head{display:flex}
+ .wrap .panel-head{display:flex}
 }
 .panel-head{display:none;align-items:center;gap:12px;margin-bottom:2px}
 .panel-head .bubble{width:46px;height:46px;border-radius:15px}.panel-head .bubble svg.i{width:24px;height:24px}
@@ -106,6 +106,15 @@ nav.side button.on{color:var(--brand);font-weight:700}nav.side button.on .pill{b
 #login .field{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:14px;padding:0 12px;color:var(--muted)}
 #login input{flex:1;border:0;outline:0;padding:13px 0;font:inherit;background:none}
 #login button{border:0;border-radius:14px;padding:13px;font:inherit;font-weight:700;background:var(--brand);color:#fff;cursor:pointer;display:flex;gap:8px;justify-content:center;align-items:center}
+.field{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:14px;padding:0 12px;color:var(--muted);background:#fff}
+.field input{flex:1;border:0;outline:0;padding:12px 0;font:inherit;background:none;min-width:0}
+.btn{border:0;border-radius:12px;padding:11px 16px;font:inherit;font-weight:700;background:var(--brand);color:#fff;cursor:pointer;display:inline-flex;gap:6px;justify-content:center;align-items:center;white-space:nowrap}
+.btn svg.i{width:17px;height:17px}.btn.ghost{background:#fbe9e7;color:var(--down)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.set .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.set .row .field{flex:1;min-width:180px}
+.set .hint{display:block;color:var(--muted);font-size:11.5px;margin-top:6px}
+.set{align-items:flex-start}.ok{color:var(--up);font-size:12px;margin-top:6px}
+#adminLogin{display:grid;gap:12px;max-width:460px}
+.err{color:var(--down);font-size:12.5px;margin:0;min-height:1em}
 #err{color:var(--down);font-size:12.5px;min-height:1em;margin:0}
 </style>
 </head>
@@ -163,6 +172,19 @@ nav.side button.on{color:var(--brand);font-weight:700}nav.side button.on .pill{b
       <p class="note">يُحدَّث هذا القسم تلقائياً مع كل تعديل يُرفع إلى المستودع.</p>
     </section>
 
+    <section class="view" id="v-settings">
+      <div id="setWarn"></div>
+      <div class="card" id="adminLogin">
+        <h3 style="margin:0"><span class="bubble gold" data-i="shield"></span>دخول الأدمن</h3>
+        <p class="note" style="margin:0">هذا القسم للأدمن فقط ويحتاج مفتاح الأدمن، وهو غير مفتاح الدخول إلى اللوحة. المفاتيح تُحفظ مشفّرة على الخادم ولا تظهر كاملة لأي أحد.</p>
+        <div class="field"><span data-i="lock"></span><input id="adminKey" type="password" placeholder="مفتاح الأدمن" autocomplete="off"></div>
+        <button class="btn" id="adminGo"><span data-i="login"></span>دخول</button>
+        <p class="err" id="adminErr"></p>
+      </div>
+      <div class="list" id="setList" hidden></div>
+      <button class="item" id="adminOut" hidden style="border:0;font:inherit;cursor:pointer;justify-content:center;color:var(--down)"><span data-i="logout"></span>خروج الأدمن</button>
+    </section>
+
     <section class="view" id="v-accounts">
       <div class="sec-title"><span data-i="list"></span>سجل الحسابات</div>
       <div class="list" id="registry"></div>
@@ -208,6 +230,9 @@ const P = {
  award:'<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
  activity:'<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
  moon:'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+ shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+ key:'<circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/>',
+ gear:'<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
  commit:'<circle cx="12" cy="12" r="4"/><line x1="1.05" y1="12" x2="7" y2="12"/><line x1="17.01" y1="12" x2="22.96" y2="12"/>',
  user:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
  heart:'<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/>',
@@ -251,18 +276,19 @@ document.getElementById('go').onclick = () => { localStorage.setItem('awqafKey',
 document.getElementById('key').onkeydown = e => { if (e.key === 'Enter') document.getElementById('go').click(); };
 document.getElementById('refresh').onclick = e => load(e.currentTarget);
 document.getElementById('logout').onclick = () => { localStorage.removeItem('awqafKey'); show('login'); };
-const SECTIONS = { home:['home','الرئيسية','نظرة عامة على كل المنصات'], posts:['award','أفضل المنشورات','الأعلى وصولاً خلال آخر 7 أيام'], accounts:['list','سجل الحسابات','الحسابات الرسمية والفروع'], stats:['chart','التحليل','تفاصيل المنصة المختارة'], updates:['commit','التحديثات','سجل التعديلات على اللوحة'] };
+const SECTIONS = { home:['home','الرئيسية','نظرة عامة على كل المنصات'], posts:['award','أفضل المنشورات','الأعلى وصولاً خلال آخر 7 أيام'], accounts:['list','سجل الحسابات','الحسابات الرسمية والفروع'], stats:['chart','التحليل','تفاصيل المنصة المختارة'], updates:['commit','التحديثات','سجل التعديلات على اللوحة'], settings:['gear','الإعدادات','مفاتيح الربط مع المنصات · للأدمن فقط'] };
 function go(v, id) {
   view = v; if (id) current = id;
   document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + view));
   render(); scrollTo({ top: 0, behavior: 'smooth' });
+  if (view === 'settings') loadSettingsView();
 }
 function buildSide(collected) {
   const btn = (v, icon, label, extra = '', cls = '', id = '') => `<button class="${cls} ${view === v && (!id || id === current) ? 'on' : ''}" data-v="${v}" data-id="${id}"><span class="pill ${id ? PCLS[DATA.accounts.find(a => a.id === id).platform] : ''}">${ic(icon)}</span><span>${label}</span>${extra}</button>`;
   const side = document.getElementById('side');
   side.innerHTML = '<div class="grp">عام</div>' + btn('home', 'home', 'الرئيسية') +
     btn('stats', 'chart', 'التحليل', '', 'mobile-only') +
-    btn('posts', 'award', 'أفضل المنشورات') + btn('accounts', 'list', 'سجل الحسابات', `<span class="cnt">${fmt(DATA.accounts.length)}</span>`) + btn('updates', 'commit', 'التحديثات', CHANGES ? `<span class="cnt">${fmt(CHANGES.length)}</span>` : '') +
+    btn('posts', 'award', 'أفضل المنشورات') + btn('accounts', 'list', 'سجل الحسابات', `<span class="cnt">${fmt(DATA.accounts.length)}</span>`) + btn('updates', 'commit', 'التحديثات', CHANGES ? `<span class="cnt">${fmt(CHANGES.length)}</span>` : '') + btn('settings', 'gear', 'الإعدادات', `<span class="cnt">${ic('lock')}</span>`) +
     '<div class="grp">المنصات</div>' + collected.map(a => { const f = series(a.id).at(-1)?.d.followers; return btn('stats', a.platform, PLAT[a.platform], `<span class="cnt">${f != null ? fmt(f) : ''}</span>`, 'plat', a.id); }).join('');
   side.querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.v, b.dataset.id || null));
 }
@@ -367,6 +393,36 @@ function render() {
     return `<a class="item" href="${a.url}" target="_blank" rel="noopener"><span class="bubble ${PCLS[a.platform]}">${ic(a.platform)}</span><div class="body"><div class="ttl"><b>${a.name}</b></div><div class="meta"><span class="chip st-${a.status}">${STATUS[a.status]}</span><span class="chip">${ic(cIcon)}${cText}</span></div></div><div class="end">${ic('ext')}</div></a>`;
   }).join('');
 }
+
+// الإعدادات (للأدمن فقط): مفتاح الأدمن يبقى في هذه الجلسة فقط (sessionStorage).
+let ADMIN = sessionStorage.getItem('awqafAdmin');
+const $ = id => document.getElementById(id);
+async function adminFetch(method, body) {
+  const r = await fetch('/api/settings', { method, headers: { 'x-admin-key': ADMIN || '', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { ADMIN = null; sessionStorage.removeItem('awqafAdmin'); throw new Error('مفتاح الأدمن غير صحيح'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'حدث خطأ');
+  return j;
+}
+async function loadSettingsView() {
+  const showLogin = on => { $('adminLogin').hidden = !on; $('setList').hidden = on; $('adminOut').hidden = on; if (on) $('setWarn').innerHTML = ''; };
+  if (!ADMIN) return showLogin(true);
+  try { renderSettings(await adminFetch('GET')); showLogin(false); }
+  catch (e) { showLogin(true); $('adminErr').textContent = e.message; }
+}
+function renderSettings(s, msg = {}) {
+  $('setWarn').innerHTML = s.canSave ? '' : `<div class="banner">${ic('alert')}<div>${!s.storage ? 'الحفظ من هنا يحتاج تفعيل التخزين (Vercel Blob) أولاً. حالياً تُقرأ المفاتيح من متغيرات البيئة في Vercel فقط.' : 'المتغير SETTINGS_SECRET غير مضبوط، فلا يمكن تشفير المفاتيح.'}</div></div>`;
+  const dis = s.canSave ? '' : 'disabled';
+  const src = { settings: 'محفوظ في الإعدادات', env: 'من متغيرات البيئة' };
+  $('setList').innerHTML = s.fields.map(f => `<div class="item set"><span class="bubble ${f.source ? '' : 'gold'}">${ic(f.source ? 'check' : 'key')}</span><div class="body"><div class="ttl"><b>${esc(f.label)}</b></div><div class="meta"><span class="chip ${f.source ? 'up' : ''}">${src[f.source] || 'غير مضبوط'}</span>${f.preview ? `<span class="chip" dir="ltr">${esc(f.preview)}</span>` : ''}</div><small class="hint">${esc(f.hint)}</small><div class="row"><div class="field"><span data-i="key"></span><input type="password" data-k="${f.key}" placeholder="أدخل قيمة جديدة" autocomplete="off" ${dis}></div><button class="btn" data-save="${f.key}" ${dis}>${ic('check')}حفظ</button>${f.source === 'settings' ? `<button class="btn ghost" data-del="${f.key}">${ic('alert')}حذف</button>` : ''}</div>${msg[f.key] ? `<div class="ok">${msg[f.key]}</div>` : ''}</div></div>`).join('');
+  hydrate($('setList'));
+  const send = async (k, v, done) => { try { renderSettings(await adminFetch('POST', { values: { [k]: v } }), { [k]: done }); } catch (e) { alert(e.message); } };
+  $('setList').querySelectorAll('[data-save]').forEach(b => b.onclick = () => { const v = $('setList').querySelector(`input[data-k="${b.dataset.save}"]`).value.trim(); if (v) send(b.dataset.save, v, 'تم الحفظ. سيُستخدم في الجمع القادم.'); });
+  $('setList').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('حذف هذا المفتاح من الإعدادات؟')) send(b.dataset.del, null, 'تم الحذف.'); });
+}
+$('adminGo').onclick = () => { ADMIN = $('adminKey').value.trim(); $('adminKey').value = ''; $('adminErr').textContent = ''; if (ADMIN) { sessionStorage.setItem('awqafAdmin', ADMIN); loadSettingsView(); } };
+$('adminKey').onkeydown = e => { if (e.key === 'Enter') $('adminGo').click(); };
+$('adminOut').onclick = () => { ADMIN = null; sessionStorage.removeItem('awqafAdmin'); loadSettingsView(); };
 load();
 </script>
 </body>
