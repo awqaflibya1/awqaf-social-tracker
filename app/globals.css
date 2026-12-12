@@ -116,6 +116,7 @@ nav.side button.on{color:var(--brand);font-weight:700}nav.side button.on .pill{b
 nav.side button .pill.ig{color:#C13584}
 .logo{overflow:hidden}.logo img{width:100%;height:100%;object-fit:contain;background:#fff}
 .logo.def{background:#fffdf8}.logo.def img{background:none;padding:4px}
+.logo.def.ondark{background:none;border-radius:0;width:auto;height:48px;overflow:visible}.logo.def.ondark img{padding:0;width:auto;height:48px;max-width:none}
 #login .logo.def.full{background:none;width:100%;height:auto;border-radius:0;display:flex;justify-content:center}#login .logo.def.full img{padding:0;width:auto;height:170px}
 @media(min-width:760px){#login .logo.def.full img{height:210px}}
 .brandrow{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
