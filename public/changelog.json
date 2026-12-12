@@ -1,6 +1,12 @@
 {
-  "generatedAt": "2026-12-10T23:55:23.414Z",
+  "generatedAt": "2026-12-12T21:09:21.230Z",
   "entries": [
+    {
+      "sha": "0aec80f",
+      "author": "Malbkshi",
+      "date": "2026-12-12T22:09:13+01:00",
+      "subject": "تكبير مربع الدخول وتثبيت اللوحة كتطبيق على الكمبيوتر (PWA) (#3)"
+    },
     {
       "sha": "0be299b",
       "author": "Malbkshi",
