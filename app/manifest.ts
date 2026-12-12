@@ -19,9 +19,9 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     background_color: '#0f4a3e',
     theme_color: '#14574a',
     icons: [
-      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: '/icons/app-round-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/app-round-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icons/app-round-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   };
 }
