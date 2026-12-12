@@ -1,5 +1,6 @@
 import { Icon } from '../Icon';
 import { Bars, Tile } from '../ui';
+import { YouTube } from './YouTube';
 import { avgOf, DAY, fmt, hourLbl, libyaDate, PCLS, PLAT, TICON, TYPE } from '@/lib/format';
 import { stats } from '@/lib/stats';
 import type { Account, DataResponse } from '@/lib/types';
@@ -39,6 +40,7 @@ export function StatsView({ data, collected, current, setCurrent }: { data: Data
         <Tile icon={acc.platform === 'instagram' ? 'bookmark' : 'share'} cls="purple" label={acc.platform === 'instagram' ? 'متوسط الحفظ للمنشور' : 'متوسط المشاركات للمنشور'} value={fmt(acc.platform === 'instagram' ? avgE(p => p.saved) : avgE(p => p.shares))} />
         <Tile icon="percent" cls="gold" label="معدل التفاعل إلى المتابعين" value={engRate} />
       </div>}
+      {acc.platform === 'youtube' && <YouTube />}
       <div className="card">
         <h3><span className="bubble"><Icon name="calendar" /></span>المنشورات يومياً · آخر 14 يوماً</h3>
         <div className="cols">
