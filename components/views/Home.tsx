@@ -4,13 +4,18 @@ import { avgOf, DAY, fmt, hourLbl, libyaDate, PCLS, PLAT, reachOf, TICON, TYPE }
 import { series, stats } from '@/lib/stats';
 import type { Account, DataResponse } from '@/lib/types';
 
-// الرئيسية: إجمالي المتابعين، بطاقة لكل منصة، ومؤشرات آخر 7 أيام.
+// إجمالي المتابعين المرصودين (يظهر مصغّراً في الشريط العلوي للوحة).
+export function totalFollowers(data: DataResponse, collected: Account[]) {
+  let total = 0, count = 0;
+  for (const a of collected) { const f = series(data, a.id).at(-1)?.d.followers; if (f != null) { total += f; count++; } }
+  return { total, count };
+}
+
+// الرئيسية: بطاقة لكل منصة، ومؤشرات آخر 7 أيام.
 export function Home({ data, collected }: { data: DataResponse; collected: Account[] }) {
   const last = data.snapshots.at(-1);
-  let total = 0, totalCount = 0;
   const tiles = collected.map(a => {
     const s = series(data, a.id), cur = s.at(-1)?.d, raw = last?.accounts?.[a.id];
-    if (cur?.followers != null) { total += cur.followers; totalCount++; }
     const wk = s.find(x => +new Date(s.at(-1)!.date) - +new Date(x.date) <= 7 * DAY && x.d.followers != null)?.d.followers;
     const delta = cur?.followers != null && wk != null && s.length > 1 ? cur.followers - wk : null;
     const value = cur?.followers != null
@@ -30,14 +35,6 @@ export function Home({ data, collected }: { data: DataResponse; collected: Accou
   return (
     <>
       {!data.storage && <div className="banner"><Icon name="alert" /><div>الأرقام تُقرأ مباشرة الآن ولا يُحفظ تاريخها بعد، لذلك لا تظهر نسب النمو. ستظهر بعد تفعيل التخزين.</div></div>}
-      <div className="hero">
-        <div className="ic"><Icon name="users" /></div>
-        <div>
-          <div className="lbl">إجمالي المتابعين المرصودين</div>
-          <div className="big">{fmt(total)}</div>
-          <div className="sub">من {fmt(totalCount)} منصة تُقرأ أرقامها الآن</div>
-        </div>
-      </div>
       <SecTitle icon="grid">المنصات</SecTitle>
       <div className="tiles">{tiles}</div>
       <SecTitle icon="activity">مؤشرات آخر 7 أيام</SecTitle>

@@ -4,13 +4,13 @@ import { Icon } from './Icon';
 import { Login } from './Login';
 import { BrandLogo, DEFAULT_BRAND, useBrandHead, type BrandInfo } from './Brand';
 import { Sidebar, type View } from './Sidebar';
-import { Home } from './views/Home';
+import { Home, totalFollowers } from './views/Home';
 import { StatsView } from './views/Stats';
 import { Posts } from './views/Posts';
 import { Accounts } from './views/Accounts';
 import { Updates } from './views/Updates';
 import { Settings } from './views/Settings';
-import { dateTime, PCLS, PLAT } from '@/lib/format';
+import { dateTime, fmt, PCLS, PLAT } from '@/lib/format';
 import type { ChangeEntry, DataResponse } from '@/lib/types';
 
 // [أيقونة، العنوان، الوصف] لكل قسم.
@@ -61,6 +61,7 @@ export function Dashboard() {
 
   const collected = data.accounts.filter(a => a.collect);
   const last = data.snapshots.at(-1);
+  const totals = totalFollowers(data, collected);
   const acc = data.accounts.find(a => a.id === current);
   const head = view === 'stats' && acc
     ? <><span className={`bubble ${PCLS[acc.platform]}`}><Icon name={acc.platform} /></span><div><h2>{PLAT[acc.platform]}</h2><small>{acc.handle} · {acc.name}</small></div></>
@@ -71,6 +72,9 @@ export function Dashboard() {
       <header className="appbar">
         <BrandLogo brand={brand} />
         <div className="t"><h1>{brand.name}</h1><small>{last ? `آخر تحديث ${dateTime(last.collectedAt)}` : 'لم تُجمع بيانات بعد'}</small></div>
+        <div className="totalchip" title={`إجمالي المتابعين المرصودين، من ${fmt(totals.count)} منصة تُقرأ أرقامها الآن`}>
+          <Icon name="users" /><b>{fmt(totals.total)}</b><span>متابع</span>
+        </div>
         <button className={`iconbtn ${spinning ? 'spin' : ''}`} title="تحديث" onClick={load}><Icon name="refresh" /></button>
       </header>
       <div className="layout">
