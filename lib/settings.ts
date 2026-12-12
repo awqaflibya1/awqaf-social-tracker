@@ -20,7 +20,11 @@ export const FIELDS = [
   { key: 'X_API_SECRET', label: 'X: API Key Secret', hint: 'يأتي مع API Key', secret: true },
   { key: 'X_ACCESS_TOKEN', label: 'X: Access Token', hint: 'لحساب Awqafoflibya، يُنشأ بعد ضبط الصلاحية Read and Write', secret: true },
   { key: 'X_ACCESS_SECRET', label: 'X: Access Token Secret', hint: 'يأتي مع Access Token', secret: true },
+  { key: 'GOOGLE_CLIENT_ID', label: 'يوتيوب للرد: Google Client ID', hint: 'من Google Cloud > Credentials > OAuth client (نوع Web application). انظر README', secret: false },
+  { key: 'GOOGLE_CLIENT_SECRET', label: 'يوتيوب للرد: Google Client Secret', hint: 'يأتي مع Client ID. بعد الحفظ اضغط «ربط القناة» في قسم يوتيوب', secret: true },
 ];
+// مفاتيح داخلية تكتبها اللوحة بنفسها (مثل ربط يوتيوب)، لا تظهر في الإعدادات ولا تُعدّل منها.
+const INTERNAL = ['YOUTUBE_REFRESH_TOKEN', 'YOUTUBE_CONNECTED'];
 const PATH = 'config/settings.enc';
 let cache: Settings | null = null, cacheAt = 0;
 
@@ -58,15 +62,20 @@ export async function loadSettings(fresh = false): Promise<Settings> {
   return cache!;
 }
 
-export async function saveSettings(patch: Record<string, string | null>): Promise<Settings> {
+export async function saveSettings(patch: Record<string, string | null>, internal = false): Promise<Settings> {
   const cur = { ...(await loadSettings(true)) };
   for (const [k, v] of Object.entries(patch)) {
-    if (!FIELDS.some(f => f.key === k)) continue;
+    if (!FIELDS.some(f => f.key === k) && !(internal && INTERNAL.includes(k))) continue;
     if (v === null || v === '') delete cur[k]; else cur[k] = String(v).trim();
   }
   await put(PATH, encrypt(cur), { access: 'private', contentType: 'application/json', allowOverwrite: true, addRandomSuffix: false });
   cache = cur; cacheAt = Date.now();
   return cur;
+}
+
+export async function saveInternal(patch: Record<string, string | null>) {
+  if (!canStore()) throw new Error('التخزين غير مفعّل');
+  return saveSettings(patch, true);
 }
 
 // القيمة المحفوظة في الإعدادات أولاً، ثم متغير البيئة.

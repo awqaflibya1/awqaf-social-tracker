@@ -1,0 +1,198 @@
+// يوتيوب: قائمة فيديوهات القناة وتعليقاتها (بمفتاح YOUTUBE_API_KEY)،
+// والرد على التعليقات باسم القناة (بربط حساب جوجل عبر OAuth، يُحفظ مشفّراً في الإعدادات).
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { ACCOUNTS } from './accounts';
+import { getSetting, saveInternal } from './settings';
+import type { YtComment, YtStatus, YtThread, YtVideo } from './types';
+
+const API = 'https://www.googleapis.com/youtube/v3';
+const SCOPE = 'https://www.googleapis.com/auth/youtube.force-ssl';
+export const CHANNEL_ID = ACCOUNTS.find(a => a.platform === 'youtube')?.channelId || '';
+
+export class YtError extends Error { constructor(msg: string, public status = 502) { super(msg); } }
+
+// رسائل أخطاء جوجل الشائعة بالعربي.
+function explain(j: any, fallback: string): string {
+  const reason = j?.error?.errors?.[0]?.reason || j?.error?.status || '';
+  const map: Record<string, string> = {
+    quotaExceeded: 'انتهت حصة يوتيوب اليومية (10,000 وحدة). تتجدد منتصف الليل بتوقيت أمريكا',
+    commentsDisabled: 'التعليقات مقفلة على هذا الفيديو',
+    keyInvalid: 'مفتاح YouTube API غير صحيح',
+    forbidden: 'الحساب المربوط لا يملك صلاحية على هذه القناة',
+    insufficientPermissions: 'الربط لا يملك صلاحية الرد. أعد الربط ووافق على كل الصلاحيات',
+    processingFailure: 'رفض يوتيوب التعليق. جرّب نصاً آخر',
+  };
+  return map[reason] || j?.error?.message || fallback;
+}
+
+async function yt(path: string, params: Record<string, string | undefined>, init?: RequestInit & { token?: string }) {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== '') as [string, string][]);
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (init?.token) headers.authorization = `Bearer ${init.token}`;
+  else {
+    const key = await getSetting('YOUTUBE_API_KEY');
+    if (!key) throw new YtError('أضف مفتاح YouTube API من قسم الإعدادات', 409);
+    q.set('key', key);
+  }
+  if (init?.body) headers['content-type'] = 'application/json';
+  const r = await fetch(`${API}/${path}?${q}`, { ...init, headers, cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new YtError(explain(j, `خطأ من يوتيوب (${r.status})`), r.status === 403 || r.status === 400 ? r.status : 502);
+  return j;
+}
+
+const num = (v: unknown) => v == null ? null : +v;
+
+// فيديوهات القناة، الأحدث أولاً، 24 في الصفحة. التكلفة: وحدتان من الحصة لكل صفحة.
+export async function listVideos(page?: string): Promise<{ videos: YtVideo[]; next: string | null }> {
+  const uploads = 'UU' + CHANNEL_ID.slice(2);
+  const pl = await yt('playlistItems', { part: 'contentDetails', playlistId: uploads, maxResults: '24', pageToken: page });
+  const ids: string[] = (pl.items || []).map((i: any) => i.contentDetails?.videoId).filter(Boolean);
+  if (!ids.length) return { videos: [], next: null };
+  const v = await yt('videos', { part: 'snippet,statistics,contentDetails', id: ids.join(',') });
+  const byId = new Map<string, any>((v.items || []).map((x: any) => [x.id, x]));
+  const videos: YtVideo[] = ids.map(id => byId.get(id)).filter(Boolean).map((x: any) => ({
+    id: x.id,
+    title: x.snippet?.title || '',
+    publishedAt: x.snippet?.publishedAt || null,
+    thumb: x.snippet?.thumbnails?.medium?.url || x.snippet?.thumbnails?.default?.url || null,
+    duration: x.contentDetails?.duration || null,
+    views: num(x.statistics?.viewCount), likes: num(x.statistics?.likeCount), comments: num(x.statistics?.commentCount),
+  }));
+  return { videos, next: pl.nextPageToken || null };
+}
+
+const toComment = (c: any): YtComment => ({
+  id: c.id,
+  author: c.snippet?.authorDisplayName || '',
+  avatar: c.snippet?.authorProfileImageUrl || null,
+  authorChannelId: c.snippet?.authorChannelId?.value || null,
+  text: c.snippet?.textDisplay || c.snippet?.textOriginal || '',
+  likes: c.snippet?.likeCount || 0,
+  publishedAt: c.snippet?.publishedAt || null,
+  fromChannel: c.snippet?.authorChannelId?.value === CHANNEL_ID,
+});
+
+// تعليقات فيديو واحد، أو أحدث التعليقات على كل القناة (بدون video). وحدة واحدة لكل صفحة.
+export async function listComments(video?: string, page?: string): Promise<{ threads: YtThread[]; next: string | null }> {
+  const j = await yt('commentThreads', {
+    part: 'snippet,replies', maxResults: '20', order: 'time', textFormat: 'plainText', pageToken: page,
+    ...(video ? { videoId: video } : { allThreadsRelatedToChannelId: CHANNEL_ID }),
+  });
+  const threads: YtThread[] = (j.items || []).map((t: any) => {
+    const replies: YtComment[] = (t.replies?.comments || []).map(toComment)
+      .sort((a: YtComment, b: YtComment) => String(a.publishedAt).localeCompare(String(b.publishedAt)));
+    return {
+      id: t.id, videoId: t.snippet?.videoId || '', top: toComment(t.snippet?.topLevelComment),
+      replyCount: t.snippet?.totalReplyCount || 0, canReply: t.snippet?.canReply !== false,
+      replies, answered: replies.some(r => r.fromChannel),
+    };
+  });
+  return { threads, next: j.nextPageToken || null };
+}
+
+// كل الردود على تعليق (إن كانت أكثر مما يأتي مع التعليق).
+export async function listReplies(parentId: string): Promise<YtComment[]> {
+  const j = await yt('comments', { part: 'snippet', parentId, maxResults: '100', textFormat: 'plainText' });
+  return (j.items || []).map(toComment).sort((a: YtComment, b: YtComment) => String(a.publishedAt).localeCompare(String(b.publishedAt)));
+}
+
+/* ---------- ربط حساب جوجل (OAuth) ---------- */
+
+const stateKey = () => {
+  const s = process.env.SETTINGS_SECRET;
+  if (!s) throw new YtError('SETTINGS_SECRET غير مضبوط', 503);
+  return createHmac('sha256', s).update('yt-oauth').digest();
+};
+// state موقّع وصالح 15 دقيقة، حتى لا يستطيع أحد إكمال الربط بدون مفتاح الأدمن.
+function signState(redirect: string) {
+  const body = Buffer.from(JSON.stringify({ t: Date.now(), r: redirect })).toString('base64url');
+  return `${body}.${createHmac('sha256', stateKey()).update(body).digest('base64url')}`;
+}
+function readState(s: string | null): { r: string } {
+  const [body, sig] = String(s || '').split('.');
+  const want = body ? createHmac('sha256', stateKey()).update(body).digest('base64url') : '';
+  if (!sig || sig.length !== want.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(want))) throw new YtError('رابط الربط غير صالح', 400);
+  const j = JSON.parse(Buffer.from(body, 'base64url').toString());
+  if (Date.now() - j.t > 15 * 60_000) throw new YtError('انتهت صلاحية رابط الربط. ابدأ من جديد', 400);
+  return j;
+}
+
+async function client() {
+  const id = await getSetting('GOOGLE_CLIENT_ID'), secret = await getSetting('GOOGLE_CLIENT_SECRET');
+  return id && secret ? { id, secret } : null;
+}
+
+export async function authUrl(redirect: string): Promise<string> {
+  const c = await client();
+  if (!c) throw new YtError('أضف Google Client ID و Client Secret من قسم الإعدادات أولاً', 409);
+  const q = new URLSearchParams({
+    client_id: c.id, redirect_uri: redirect, response_type: 'code', scope: SCOPE,
+    access_type: 'offline', prompt: 'consent select_account', include_granted_scopes: 'true', state: signState(redirect),
+  });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
+}
+
+// يكمل الربط: يبدّل الرمز بمفتاح دائم (refresh token) ويتأكد أن القناة هي قناة الهيئة.
+export async function finishAuth(code: string, state: string | null): Promise<{ title: string }> {
+  const { r: redirect } = readState(state);
+  const c = await client();
+  if (!c) throw new YtError('بيانات Google Client غير موجودة', 409);
+  const tr = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ code, client_id: c.id, client_secret: c.secret, redirect_uri: redirect, grant_type: 'authorization_code' }),
+  });
+  const t = await tr.json().catch(() => ({}));
+  if (!tr.ok || !t.access_token) throw new YtError(t.error_description || t.error || 'تعذّر إكمال الربط', 400);
+  if (!t.refresh_token) throw new YtError('لم يرسل جوجل مفتاحاً دائماً. احذف وصول التطبيق من myaccount.google.com/permissions ثم أعد الربط', 400);
+  const me = await yt('channels', { part: 'snippet', mine: 'true' }, { token: t.access_token });
+  const ch = me.items?.[0];
+  if (!ch) throw new YtError('هذا الحساب لا يملك قناة يوتيوب. اختر حساب القناة (Brand Account) عند الربط', 400);
+  if (ch.id !== CHANNEL_ID) throw new YtError(`الحساب المختار مربوط بقناة أخرى (${ch.snippet?.title}). اختر قناة الهيئة عند الربط`, 400);
+  await saveInternal({ YOUTUBE_REFRESH_TOKEN: t.refresh_token, YOUTUBE_CONNECTED: JSON.stringify({ title: ch.snippet?.title || '', at: new Date().toISOString() }) });
+  token = null;
+  return { title: ch.snippet?.title || '' };
+}
+
+export async function disconnect() {
+  const rt = await getSetting('YOUTUBE_REFRESH_TOKEN');
+  if (rt) await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(rt)}`, { method: 'POST' }).catch(() => {});
+  await saveInternal({ YOUTUBE_REFRESH_TOKEN: null, YOUTUBE_CONNECTED: null });
+  token = null;
+}
+
+let token: { v: string; exp: number } | null = null;
+async function accessToken(): Promise<string> {
+  if (token && token.exp > Date.now() + 60_000) return token.v;
+  const c = await client(), rt = await getSetting('YOUTUBE_REFRESH_TOKEN');
+  if (!c || !rt) throw new YtError('اربط قناة يوتيوب أولاً (زر «ربط القناة»)', 409);
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: c.id, client_secret: c.secret, refresh_token: rt, grant_type: 'refresh_token' }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) {
+    throw new YtError(j.error === 'invalid_grant'
+      ? 'انتهى ربط القناة أو أُلغي. أعد الربط (إن تكرر كل أسبوع: انقل تطبيق جوجل من Testing إلى In production)'
+      : (j.error_description || 'تعذّر تجديد ربط القناة'), 409);
+  }
+  token = { v: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return token.v;
+}
+
+export async function reply(parentId: string, text: string): Promise<YtComment> {
+  const body = text.trim();
+  if (!parentId || !body) throw new YtError('اكتب نص الرد', 400);
+  if (body.length > 10000) throw new YtError('الرد أطول من الحد المسموح', 400);
+  const j = await yt('comments', { part: 'snippet' }, {
+    method: 'POST', token: await accessToken(), body: JSON.stringify({ snippet: { parentId, textOriginal: body } }),
+  });
+  return toComment(j);
+}
+
+export async function status(): Promise<YtStatus> {
+  const [c, rt, info] = await Promise.all([client(), getSetting('YOUTUBE_REFRESH_TOKEN'), getSetting('YOUTUBE_CONNECTED')]);
+  let meta: { title?: string; at?: string } = {};
+  try { meta = info ? JSON.parse(info) : {}; } catch {}
+  return { apiKey: !!(await getSetting('YOUTUBE_API_KEY')), client: !!c, connected: !!rt, channelTitle: meta.title || null, connectedAt: meta.at || null };
+}
