@@ -1,5 +1,6 @@
 'use client';
 import { Icon } from './Icon';
+import { useInstall } from './Install';
 import { fmt, PCLS, PLAT } from '@/lib/format';
 import { series } from '@/lib/stats';
 import type { Account, DataResponse } from '@/lib/types';
@@ -21,6 +22,7 @@ export function Sidebar({ data, collected, view, current, changes, go }: {
       </button>
     );
   };
+  const { canInstall, install } = useInstall();
   return (
     <nav className="side">
       <div className="grp">عام</div>
@@ -35,6 +37,7 @@ export function Sidebar({ data, collected, view, current, changes, go }: {
         const f = series(data, a.id).at(-1)?.d.followers;
         return <Btn key={a.id} v="stats" icon={a.platform} label={PLAT[a.platform]} cls="plat" id={a.id} extra={<span className="cnt">{f != null ? fmt(f) : ''}</span>} />;
       })}
+      {canInstall && <button className="plat" onClick={install}><span className="pill"><Icon name="download" /></span><span>تثبيت كتطبيق</span></button>}
     </nav>
   );
 }
