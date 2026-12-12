@@ -2,7 +2,7 @@
 import { useEffect } from 'react';
 
 export interface BrandInfo { name: string; subtitle: string; logo: string | null; }
-export const DEFAULT_BRAND: BrandInfo = { name: 'متابعة الأوقاف', subtitle: 'متابعة حسابات الأوقاف', logo: null };
+export const DEFAULT_BRAND: BrandInfo = { name: 'اللوحة الإعلامية للهيئة العامة للأوقاف والشؤون الإسلامية', subtitle: 'اللوحة الإعلامية', logo: null };
 
 // الشعار الافتراضي: شعار الهيئة (public/brand). full = الشعار كاملاً مع اسم الهيئة، وإلا الرمز فقط.
 export const DEFAULT_LOGO = '/brand/emblem.png', DEFAULT_LOGO_FULL = '/brand/logo.png', DEFAULT_LOGO_WHITE = '/brand/emblem-white.png';

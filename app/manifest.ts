@@ -9,7 +9,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
   return {
     id: '/',
     name: b.name,
-    short_name: b.name,
+    // الاسم القصير تحت أيقونة التطبيق: الاسم الافتراضي الطويل لا يتسع، فنختصره.
+    short_name: b.name.startsWith('اللوحة الإعلامية') ? 'اللوحة الإعلامية' : b.name,
     description: b.subtitle,
     lang: 'ar',
     dir: 'rtl',
