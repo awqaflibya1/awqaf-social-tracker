@@ -1,0 +1,27 @@
+// ملف التطبيق (PWA): يسمح بتثبيت اللوحة على الكمبيوتر أو الجوال وفتحها في نافذة مستقلة بدون حواف المتصفح.
+import type { MetadataRoute } from 'next';
+import { loadBranding } from '@/lib/branding';
+
+export const dynamic = 'force-dynamic';
+
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const b = await loadBranding();
+  return {
+    id: '/',
+    name: b.name,
+    short_name: b.name,
+    description: b.subtitle,
+    lang: 'ar',
+    dir: 'rtl',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    background_color: '#0f4a3e',
+    theme_color: '#14574a',
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  };
+}
