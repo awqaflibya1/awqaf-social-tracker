@@ -14,6 +14,12 @@ export const FIELDS = [
   { key: 'FB_PAGE_TOKEN', label: 'مفتاح صفحة فيسبوك (Page Access Token)', hint: 'طويل الأمد، بصلاحية pages_read_engagement. يكفي أيضاً لإنستغرام إن كان حسابه مربوطاً بالصفحة (مع instagram_basic و instagram_manage_insights)', secret: true },
   { key: 'IG_USER_ID', label: 'رقم حساب إنستغرام (اختياري)', hint: 'يُكتشف تلقائياً من صفحة فيسبوك المربوطة. اكتبه فقط إن لم يُكتشف', secret: false },
   { key: 'IG_ACCESS_TOKEN', label: 'مفتاح إنستغرام المباشر (اختياري)', hint: 'فقط إن لم يكن الحساب مربوطاً بصفحة فيسبوك: Instagram Login بصلاحيات instagram_business_basic و instagram_business_manage_insights', secret: true },
+  { key: 'TELEGRAM_BOT_TOKEN', label: 'مفتاح بوت تليجرام (للنشر)', hint: 'من @BotFather. أضف البوت مشرفاً في القناة بصلاحية نشر الرسائل', secret: true },
+  { key: 'TELEGRAM_CHAT_ID', label: 'قناة تليجرام للنشر (اختياري)', hint: 'افتراضياً @awqaflibya. اكتب معرّفاً آخر مثل @channel أو رقم القناة إن أردت', secret: false },
+  { key: 'X_API_KEY', label: 'X: API Key', hint: 'من developer.x.com (اشتراك مدفوع). التطبيق بصلاحية Read and Write', secret: true },
+  { key: 'X_API_SECRET', label: 'X: API Key Secret', hint: 'يأتي مع API Key', secret: true },
+  { key: 'X_ACCESS_TOKEN', label: 'X: Access Token', hint: 'لحساب Awqafoflibya، يُنشأ بعد ضبط الصلاحية Read and Write', secret: true },
+  { key: 'X_ACCESS_SECRET', label: 'X: Access Token Secret', hint: 'يأتي مع Access Token', secret: true },
 ];
 const PATH = 'config/settings.enc';
 let cache: Settings | null = null, cacheAt = 0;

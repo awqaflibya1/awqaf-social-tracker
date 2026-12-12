@@ -27,3 +27,15 @@ export interface SettingField { key: string; label: string; hint: string; source
 export interface SettingsResponse { storage: boolean; secret: boolean; canSave: boolean; fields: SettingField[]; }
 
 export interface ChangeEntry { sha: string; author: string; date: string; subject: string; }
+
+// جدولة المنشورات
+export type SchedPlatform = 'telegram' | 'instagram' | 'x';
+export interface SchedMedia { pathname: string; kind: 'photo' | 'video'; contentType: string; name: string; size: number; }
+export interface PublishResult { ok: boolean; error?: string; url?: string; pending?: string; at?: string; tries?: number; fatal?: boolean; }
+export interface ScheduledPost {
+  id: string; text: string; platforms: SchedPlatform[]; at: string; media?: SchedMedia;
+  status: 'scheduled' | 'sending' | 'done' | 'partial' | 'failed';
+  results: Partial<Record<SchedPlatform, PublishResult>>;
+  createdAt: string; claimedAt?: string; doneAt?: string;
+}
+export interface ScheduleResponse { posts: ScheduledPost[]; missing: Record<SchedPlatform, string | null>; storage: boolean; }

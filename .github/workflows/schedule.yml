@@ -1,0 +1,13 @@
+name: دورة نشر المنشورات المجدولة
+# يطلب من اللوحة كل 15 دقيقة أن تنشر ما حان وقته. لا يحتاج أي مفتاح:
+# المسار /api/schedule/run لا ينشر إلا ما جدوله الأدمن من اللوحة.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - run: curl -fsS --max-time 300 https://awqaf-social-tracker.vercel.app/api/schedule/run
