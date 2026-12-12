@@ -70,7 +70,7 @@ export function Dashboard() {
   return (
     <div id="app">
       <header className="appbar">
-        <BrandLogo brand={brand} />
+        <BrandLogo brand={brand} onDark />
         <div className="t"><h1>{brand.name}</h1><small>{last ? `آخر تحديث ${dateTime(last.collectedAt)}` : 'لم تُجمع بيانات بعد'}</small></div>
         <div className="totalchip" title={`إجمالي المتابعين المرصودين، من ${fmt(totals.count)} منصة تُقرأ أرقامها الآن`}>
           <Icon name="users" /><b>{fmt(totals.total)}</b><span>متابع</span>

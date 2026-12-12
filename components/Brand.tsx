@@ -5,12 +5,14 @@ export interface BrandInfo { name: string; subtitle: string; logo: string | null
 export const DEFAULT_BRAND: BrandInfo = { name: 'متابعة الأوقاف', subtitle: 'متابعة حسابات الأوقاف', logo: null };
 
 // الشعار الافتراضي: شعار الهيئة (public/brand). full = الشعار كاملاً مع اسم الهيئة، وإلا الرمز فقط.
-export const DEFAULT_LOGO = '/brand/emblem.png', DEFAULT_LOGO_FULL = '/brand/logo.png';
+export const DEFAULT_LOGO = '/brand/emblem.png', DEFAULT_LOGO_FULL = '/brand/logo.png', DEFAULT_LOGO_WHITE = '/brand/emblem-white.png';
 
 // الشعار: الصورة المرفوعة من الإعدادات، أو شعار الهيئة إن لم يُرفع شعار.
-export function BrandLogo({ brand, full }: { brand: BrandInfo; full?: boolean }) {
+// onDark: للشريط العلوي الأخضر، الرمز كاملاً بالأبيض بدون مربع خلفية.
+export function BrandLogo({ brand, full, onDark }: { brand: BrandInfo; full?: boolean; onDark?: boolean }) {
   if (brand.logo) return <div className="logo"><img src={brand.logo} alt={brand.name} /></div>;
-  return <div className={`logo def ${full ? 'full' : ''}`}><img src={full ? DEFAULT_LOGO_FULL : DEFAULT_LOGO} alt="الهيئة العامة للأوقاف والشؤون الإسلامية" /></div>;
+  const src = full ? DEFAULT_LOGO_FULL : onDark ? DEFAULT_LOGO_WHITE : DEFAULT_LOGO;
+  return <div className={`logo def ${full ? 'full' : ''} ${onDark ? 'ondark' : ''}`}><img src={src} alt="الهيئة العامة للأوقاف والشؤون الإسلامية" /></div>;
 }
 
 // يحدّث عنوان الصفحة وأيقونة المتصفح حسب الهوية.
