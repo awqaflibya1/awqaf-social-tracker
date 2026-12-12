@@ -286,6 +286,7 @@ npm run build      # نفس البناء الذي يجريه Vercel
 <!-- CHANGELOG:START -->
 | التاريخ | التحديث | بواسطة | الرمز |
 |---|---|---|---|
+| 2026-12-12 | اعتماد شعار الهيئة في اللوحة وأيقونة التطبيق والتاب (#4) | Malbkshi | [`d589c4c`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d589c4c) |
 | 2026-12-12 | تكبير مربع الدخول وتثبيت اللوحة كتطبيق على الكمبيوتر (PWA) (#3) | Malbkshi | [`0aec80f`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/0aec80f) |
 | 2026-12-11 | لوحة تحكم الهوية للأدمن: تغيير الشعار واسم اللوحة (#2) | Malbkshi | [`0be299b`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/0be299b) |
 | 2026-12-10 | نقل اللوحة إلى Next.js وReact وTypeScript وإضافة إنستغرام (#1) | Malbkshi | [`9a17bf8`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/9a17bf8) |
