@@ -3,10 +3,10 @@ import './globals.css';
 import { ServiceWorker } from '@/components/Install';
 
 export const metadata: Metadata = {
-  title: 'متابعة الأوقاف',
+  title: 'اللوحة الإعلامية للهيئة العامة للأوقاف والشؤون الإسلامية',
   description: 'لوحة تتبع حسابات الهيئة العامة للأوقاف والشؤون الإسلامية',
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: 'متابعة الأوقاف', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'اللوحة الإعلامية للهيئة العامة للأوقاف والشؤون الإسلامية', statusBarStyle: 'black-translucent' },
   icons: { icon: '/icons/favicon-64.png', apple: '/icons/app-round-apple-180.png' },
 };
 

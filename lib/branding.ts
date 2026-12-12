@@ -3,7 +3,7 @@ import { put, get, del } from '@vercel/blob';
 import { hasStore } from './store';
 
 export interface Branding { name: string; subtitle: string; logo: { type: string; v: number } | null; }
-export const DEFAULT_BRANDING: Branding = { name: 'متابعة الأوقاف', subtitle: 'متابعة حسابات الأوقاف', logo: null };
+export const DEFAULT_BRANDING: Branding = { name: 'اللوحة الإعلامية للهيئة العامة للأوقاف والشؤون الإسلامية', subtitle: 'اللوحة الإعلامية', logo: null };
 const CONFIG = 'config/branding.json', LOGO = 'branding/logo';
 export const MAX_LOGO = 1024 * 1024;
 
