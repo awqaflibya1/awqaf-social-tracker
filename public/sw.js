@@ -1,6 +1,6 @@
 // عامل الخدمة: يجعل اللوحة قابلة للتثبيت كتطبيق، ويحفظ ملفات الواجهة لتفتح بسرعة.
 // البيانات (/api) لا تُحفظ أبداً، تُجلب دائماً من الخادم.
-const CACHE = 'awqaf-v1';
+const CACHE = 'awqaf-v2';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/', '/icons/icon-192.png'])).then(() => self.skipWaiting()));
