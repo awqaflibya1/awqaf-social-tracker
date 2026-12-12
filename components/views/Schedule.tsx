@@ -1,0 +1,235 @@
+'use client';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { upload } from '@vercel/blob/client';
+import { Icon } from '../Icon';
+import { AdminLogin, ADMIN_SKEY } from '../Admin';
+import { Empty, SecTitle } from '../ui';
+import { dateTime, fmt } from '@/lib/format';
+import type { SchedMedia, SchedPlatform, ScheduledPost, ScheduleResponse } from '@/lib/types';
+
+// جدولة المنشورات: كتابة المنشور، اختيار المنصات والوقت (بتوقيت ليبيا)، وإرفاق صورة أو فيديو.
+// النشر الفعلي يتم على الخادم (lib/schedule.ts) في دورة كل بضع دقائق.
+const PL: { k: SchedPlatform; label: string; icon: string; cls: string }[] = [
+  { k: 'telegram', label: 'تليجرام', icon: 'telegram', cls: 'tg' },
+  { k: 'instagram', label: 'إنستغرام', icon: 'instagram', cls: 'ig' },
+  { k: 'x', label: 'X', icon: 'x', cls: 'x' },
+];
+const STATUS: Record<ScheduledPost['status'], [string, string, string]> = {
+  scheduled: ['مجدول', 'clock', 'blue'], sending: ['جارٍ النشر', 'refresh', 'gold'],
+  done: ['نُشر', 'check', ''], partial: ['نُشر جزئياً', 'alert', 'orange'], failed: ['فشل', 'alert', 'red'],
+};
+// ليبيا على UTC+2 طوال السنة (بدون توقيت صيفي).
+const LY = 2 * 3600_000;
+const toLocal = (t: number) => new Date(t + LY).toISOString().slice(0, 16);
+const fromLocal = (v: string) => new Date(`${v}:00+02:00`).toISOString();
+const size = (b: number) => b > 1048576 ? `${(b / 1048576).toFixed(1)} م.ب` : `${Math.ceil(b / 1024)} ك.ب`;
+
+function Composer({ admin, data, onDone }: { admin: string; data: ScheduleResponse; onDone: (d: ScheduleResponse) => void }) {
+  const [text, setText] = useState('');
+  const [plats, setPlats] = useState<SchedPlatform[]>(['telegram']);
+  const [when, setWhen] = useState(() => toLocal(Date.now() + 3600_000));
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const toggle = (k: SchedPlatform) => setPlats(p => p.includes(k) ? p.filter(x => x !== k) : [...p, k]);
+  const pick = (f?: File) => {
+    setErr(''); setMsg('');
+    if (!f) return;
+    if (!/^(image\/(jpeg|png|webp)|video\/(mp4|quicktime))$/.test(f.type)) return setErr('اختر صورة (JPG أو PNG أو WebP) أو فيديو MP4');
+    if (f.size > 50 * 1048576) return setErr('الملف أكبر من 50 ميغابايت، وهو حد تليجرام للبوتات');
+    setFile(f); setPreview(URL.createObjectURL(f));
+  };
+  const clearFile = () => { setFile(null); setPreview(null); };
+
+  const warnings = useMemo(() => {
+    const w: string[] = [];
+    if (plats.includes('x') && text.length > 280) w.push(`نص X يتجاوز 280 حرفاً (${fmt(text.length)})`);
+    if (plats.includes('instagram') && !file) w.push('إنستغرام يحتاج صورة أو فيديو');
+    if (plats.includes('instagram') && file?.type.startsWith('image/') && file.type !== 'image/jpeg') w.push('إنستغرام يقبل الصور بصيغة JPG فقط');
+    if (plats.includes('x') && file?.type.startsWith('video/')) w.push('رفع الفيديو على X غير مدعوم بعد');
+    if (plats.includes('telegram') && file && text.length > 1024) w.push('النص أطول من 1024 حرفاً: سيُنشر في تليجرام كرسالة منفصلة بعد الملف');
+    return w;
+  }, [plats, text, file]);
+
+  const submit = async (now: boolean) => {
+    setErr(''); setMsg('');
+    if (!plats.length) return setErr('اختر منصة واحدة على الأقل');
+    if (!text.trim() && !file) return setErr('اكتب نصاً أو أرفق ملفاً');
+    if (!now && Date.parse(fromLocal(when)) < Date.now() - 60_000) return setErr('الوقت المختار مضى');
+    if (now && !confirm('نشر هذا الموضوع الآن على المنصات المختارة؟')) return;
+    setBusy(true);
+    try {
+      let media: SchedMedia | undefined;
+      if (file) {
+        setProgress(0);
+        const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const b = await upload(`schedule/media/${Date.now()}.${ext}`, file, {
+          access: 'private', handleUploadUrl: '/api/schedule/upload', clientPayload: admin, contentType: file.type,
+          multipart: file.size > 8 * 1048576, onUploadProgress: e => setProgress(Math.round(e.percentage)),
+        });
+        media = { pathname: b.pathname, kind: file.type.startsWith('video/') ? 'video' : 'photo', contentType: file.type, name: file.name, size: file.size };
+      }
+      const r = await fetch('/api/schedule', {
+        method: 'POST', headers: { 'x-admin-key': admin, 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'create', text, platforms: plats, media, at: now ? null : fromLocal(when) }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'حدث خطأ');
+      onDone(j); setText(''); clearFile();
+      setMsg(now ? 'تم إرسال المنشور. تابع النتيجة في القائمة بالأسفل.' : `تمت الجدولة: ${dateTime(fromLocal(when))}`);
+    } catch (e) { setErr((e as Error).message === 'unauthorized' ? 'مفتاح الأدمن غير صحيح' : (e as Error).message); }
+    finally { setBusy(false); setProgress(null); }
+  };
+
+  return (
+    <div className="card compose">
+      <h3><span className="bubble"><Icon name="pen" /></span>موضوع جديد</h3>
+      <textarea placeholder="اكتب نص المنشور هنا…" value={text} maxLength={4096} rows={6} onChange={e => setText(e.target.value)} />
+      <div className="counter">{fmt(text.length)} حرف</div>
+
+      <div className="lbl2">المنصات</div>
+      <div className="plats">
+        {PL.map(p => {
+          const miss = data.missing[p.k];
+          return (
+            <button key={p.k} type="button" className={`plat-t ${plats.includes(p.k) ? 'on' : ''}`} onClick={() => toggle(p.k)}>
+              <span className={`bubble ${p.cls}`}><Icon name={p.icon} /></span>
+              <span><b>{p.label}</b><small className={miss ? 'warn' : 'okc'}>{miss ? 'غير مربوط بعد' : 'جاهز للنشر'}</small></span>
+              <span className="tick"><Icon name="check" /></span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="lbl2">صورة أو فيديو (اختياري)</div>
+      {file ? (
+        <div className="media-row">
+          {file.type.startsWith('video/') ? <video src={preview!} muted /> : <img src={preview!} alt="" />}
+          <div className="body"><b>{file.name}</b><small>{size(file.size)}</small>
+            {progress != null && <div className="track"><div className="fill" style={{ width: `${progress}%` }} /></div>}
+          </div>
+          <button className="btn ghost" type="button" disabled={busy} onClick={clearFile}><Icon name="trash" /></button>
+        </div>
+      ) : (
+        <label className="btn filebtn"><Icon name="upload" />إرفاق ملف
+          <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" onChange={e => pick(e.target.files?.[0])} />
+        </label>
+      )}
+
+      <div className="lbl2">موعد النشر (بتوقيت ليبيا)</div>
+      <div className="field"><Icon name="calendar" /><input type="datetime-local" value={when} min={toLocal(Date.now())} onChange={e => setWhen(e.target.value)} dir="ltr" /></div>
+
+      {warnings.length > 0 && <div className="banner"><Icon name="alert" /><div>{warnings.map(w => <div key={w}>{w}</div>)}</div></div>}
+      <div className="row">
+        <button className="btn" disabled={busy} onClick={() => submit(false)}><Icon name="clock" />{busy ? 'جارٍ الحفظ…' : 'جدولة'}</button>
+        <button className="btn sec" disabled={busy} onClick={() => submit(true)}><Icon name="send" />نشر الآن</button>
+      </div>
+      {msg && <div className="ok">{msg}</div>}
+      {err && <p className="err">{err}</p>}
+      <p className="note">المنشور ينطلق خلال دقائق من الموعد المحدد (الفحص كل 15 دقيقة تقريباً، وكل دقيقة لما تكون هذه الصفحة مفتوحة).</p>
+    </div>
+  );
+}
+
+function PostItem({ p, act }: { p: ScheduledPost; act: (action: string, id: string, ask?: string) => void }) {
+  const [label, icon, cls] = STATUS[p.status];
+  return (
+    <div className="item sched">
+      <span className={`bubble ${cls}`}><Icon name={icon} /></span>
+      <div className="body">
+        <div className="ttl">{p.text || (p.media ? p.media.name : '')}</div>
+        <div className="meta">
+          <span className="chip"><Icon name="calendar" />{dateTime(p.doneAt || p.at)}</span>
+          <span className={`chip ${p.status === 'done' ? 'up' : p.status === 'failed' ? 'down' : ''}`}>{label}</span>
+          {p.media && <span className="chip"><Icon name={p.media.kind === 'video' ? 'video' : 'image'} />{p.media.kind === 'video' ? 'فيديو' : 'صورة'}</span>}
+        </div>
+        <div className="meta">
+          {p.platforms.map(k => {
+            const r = p.results[k], pl = PL.find(x => x.k === k)!;
+            const c = r?.ok ? 'up' : r?.error ? 'down' : '';
+            const inner = <><Icon name={pl.icon} />{pl.label}{r?.ok ? ' ✓' : ''}</>;
+            return r?.url
+              ? <a key={k} className={`chip ${c}`} href={r.url} target="_blank" rel="noreferrer">{inner}<Icon name="ext" /></a>
+              : <span key={k} className={`chip ${c}`} title={r?.error}>{inner}</span>;
+          })}
+        </div>
+        {p.platforms.map(k => p.results[k]?.error && !p.results[k]?.ok
+          ? <small key={k} className="err">{PL.find(x => x.k === k)!.label}: {p.results[k]!.error}</small> : null)}
+      </div>
+      <div className="acts">
+        {(p.status === 'partial' || p.status === 'failed') && <button className="iconbtn" title="إعادة المحاولة" onClick={() => act('retry', p.id)}><Icon name="refresh" /></button>}
+        {p.status !== 'sending' && <button className="iconbtn del" title="حذف" onClick={() => act('delete', p.id, p.status === 'scheduled' ? 'إلغاء هذا المنشور المجدول؟' : 'حذف من السجل؟ (لا يحذفه من المنصات)')}><Icon name="trash" /></button>}
+      </div>
+    </div>
+  );
+}
+
+export function Schedule() {
+  const [admin, setAdmin] = useState<string | null>(null);
+  const [data, setData] = useState<ScheduleResponse | null>(null);
+  const [err, setErr] = useState('');
+  const [tg, setTg] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const call = useCallback(async (key: string, body?: object) => {
+    const r = await fetch('/api/schedule', { method: body ? 'POST' : 'GET', headers: { 'x-admin-key': key, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    if (r.status === 401) { sessionStorage.removeItem(ADMIN_SKEY); setAdmin(null); setData(null); throw new Error('مفتاح الأدمن غير صحيح'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'حدث خطأ');
+    return j;
+  }, []);
+  const open = useCallback(async (key: string) => {
+    try { setData(await call(key)); setAdmin(key); sessionStorage.setItem(ADMIN_SKEY, key); setErr(''); }
+    catch (e) { setErr((e as Error).message); }
+  }, [call]);
+  useEffect(() => { const k = sessionStorage.getItem(ADMIN_SKEY); if (k) open(k); }, [open]);
+
+  // وهي مفتوحة: تشغيل دورة النشر كل دقيقة ثم تحديث القائمة.
+  useEffect(() => {
+    if (!admin) return;
+    const t = setInterval(async () => {
+      if (document.hidden) return;
+      await fetch('/api/schedule/run', { cache: 'no-store' }).catch(() => {});
+      call(admin).then(setData).catch(() => {});
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [admin, call]);
+
+  if (!admin || !data) return <AdminLogin error={err} onSubmit={open} note="الجدولة تنشر باسم الهيئة، لذلك تحتاج مفتاح الأدمن." />;
+
+  const act = async (action: string, id: string, ask?: string) => {
+    if (ask && !confirm(ask)) return;
+    try { setData(await call(admin, { action, id })); } catch (e) { alert((e as Error).message); }
+  };
+  const upcoming = data.posts.filter(p => p.status === 'scheduled' || p.status === 'sending').sort((a, b) => a.at.localeCompare(b.at));
+  const past = data.posts.filter(p => !upcoming.includes(p)).sort((a, b) => (b.doneAt || b.at).localeCompare(a.doneAt || a.at));
+
+  return (
+    <>
+      {!data.storage && <div className="banner"><Icon name="alert" /><div>الجدولة تحتاج تفعيل التخزين (Vercel Blob).</div></div>}
+      <div className="sched-grid">
+        <Composer admin={admin} data={data} onDone={setData} />
+        <div className="card">
+          <h3><span className="bubble tg"><Icon name="telegram" /></span>ربط تليجرام</h3>
+          <ol className="steps">
+            <li>افتح <b dir="ltr">@BotFather</b> في تليجرام واكتب <b dir="ltr">/newbot</b>، وانسخ المفتاح (Token).</li>
+            <li>أضف البوت إلى قناة الهيئة كمشرف (Admin) بصلاحية «نشر الرسائل».</li>
+            <li>الصق المفتاح في الإعدادات ← «مفتاح بوت تليجرام».</li>
+          </ol>
+          <button className="btn sec" onClick={async () => { setTg(null); try { setTg(await call(admin, { action: 'check-telegram' })); } catch (e) { setTg({ ok: false, message: (e as Error).message }); } }}><Icon name="shield" />فحص الاتصال</button>
+          {tg && (tg.ok ? <div className="ok">{tg.message}</div> : <p className="err">{tg.message}</p>)}
+          <p className="note"><b>إنستغرام:</b> يحتاج مفتاح صفحة فيسبوك المربوطة بالحساب وصلاحية instagram_content_publish، وكل منشور لازم فيه صورة JPG أو فيديو.<br /><b>X:</b> يحتاج اشتراك X API مدفوع ومفاتيحه الأربعة في الإعدادات.</p>
+        </div>
+      </div>
+
+      <SecTitle icon="clock">القادمة ({fmt(upcoming.length)})</SecTitle>
+      <div className="list">{upcoming.length ? upcoming.map(p => <PostItem key={p.id} p={p} act={act} />) : <Empty>لا توجد منشورات مجدولة.</Empty>}</div>
+      <SecTitle icon="check">السجل</SecTitle>
+      <div className="list">{past.length ? past.map(p => <PostItem key={p.id} p={p} act={act} />) : <Empty>لم يُنشر شيء من اللوحة بعد.</Empty>}</div>
+    </>
+  );
+}

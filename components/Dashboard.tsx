@@ -10,12 +10,14 @@ import { Posts } from './views/Posts';
 import { Accounts } from './views/Accounts';
 import { Updates } from './views/Updates';
 import { Settings } from './views/Settings';
+import { Schedule } from './views/Schedule';
 import { dateTime, fmt, PCLS, PLAT } from '@/lib/format';
 import type { ChangeEntry, DataResponse } from '@/lib/types';
 
 // [أيقونة، العنوان، الوصف] لكل قسم.
 const SECTIONS: Record<Exclude<View, 'stats'>, [string, string, string]> = {
   home: ['home', 'الرئيسية', 'نظرة عامة على كل المنصات'],
+  schedule: ['send', 'جدولة النشر', 'تليجرام وإنستغرام وX · للأدمن فقط'],
   posts: ['award', 'أفضل المنشورات', 'الأعلى وصولاً خلال آخر 7 أيام'],
   accounts: ['list', 'سجل الحسابات', 'الحسابات الرسمية والفروع'],
   updates: ['commit', 'التحديثات', 'سجل التعديلات على اللوحة'],
@@ -84,6 +86,7 @@ export function Dashboard() {
           <section className="view on">
             {view === 'home' && <Home data={data} collected={collected} />}
             {view === 'stats' && <StatsView data={data} collected={collected} current={current} setCurrent={setCurrent} />}
+            {view === 'schedule' && <Schedule />}
             {view === 'posts' && <Posts data={data} collected={collected} />}
             {view === 'accounts' && <Accounts data={data} onLogout={() => { localStorage.removeItem(KEY); setState('login'); }} />}
             {view === 'updates' && <Updates changes={changes} />}

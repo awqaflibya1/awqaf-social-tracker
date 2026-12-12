@@ -1,0 +1,56 @@
+import { adminGuard as guard } from '@/lib/auth';
+import { hasStore } from '@/lib/store';
+import { addPost, listPosts, removePost, retryPost, runDue } from '@/lib/schedule';
+import { checkTelegram, missingFor } from '@/lib/publishers';
+import type { SchedPlatform, ScheduleResponse } from '@/lib/types';
+
+// جدولة المنشورات (للأدمن فقط).
+// GET: القائمة وجاهزية كل منصة. POST {action}: create | delete | retry | check-telegram.
+export const maxDuration = 300;
+const noStore = { 'cache-control': 'no-store' };
+const PLATS: SchedPlatform[] = ['telegram', 'instagram', 'x'];
+const origin = (req: Request) => process.env.VERCEL_PROJECT_PRODUCTION_URL && process.env.VERCEL_ENV === 'production'
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : new URL(req.url).origin;
+
+async function state(): Promise<ScheduleResponse> {
+  const missing = Object.fromEntries(await Promise.all(PLATS.map(async k => [k, await missingFor(k)]))) as ScheduleResponse['missing'];
+  return { posts: hasStore() ? await listPosts() : [], missing, storage: hasStore() };
+}
+
+export async function GET(req: Request) {
+  const denied = await guard(req);
+  if (denied) return denied;
+  return Response.json(await state(), { headers: noStore });
+}
+
+export async function POST(req: Request) {
+  const denied = await guard(req);
+  if (denied) return denied;
+  if (!hasStore()) return Response.json({ error: 'التخزين غير مفعّل' }, { status: 409, headers: noStore });
+  const b = await req.json().catch(() => ({}));
+  const fail = (error: string, status = 400) => Response.json({ error }, { status, headers: noStore });
+
+  if (b.action === 'check-telegram') return Response.json(await checkTelegram(), { headers: noStore });
+  if (b.action === 'delete') { if (!(await removePost(String(b.id)))) return fail('لا يمكن حذف هذا المنشور الآن'); }
+  else if (b.action === 'retry') { if (!(await retryPost(String(b.id)))) return fail('لا يمكن إعادة المحاولة الآن'); await runDue(origin(req)); }
+  else if (b.action === 'create') {
+    const text = String(b.text || '').trim();
+    const platforms = (Array.isArray(b.platforms) ? b.platforms : []).filter((k: string) => PLATS.includes(k as SchedPlatform)) as SchedPlatform[];
+    const media = b.media && typeof b.media.pathname === 'string' && b.media.pathname.startsWith('schedule/media/') ? {
+      pathname: b.media.pathname, kind: b.media.kind === 'video' ? 'video' as const : 'photo' as const,
+      contentType: String(b.media.contentType || ''), name: String(b.media.name || 'file').slice(0, 120), size: Number(b.media.size) || 0,
+    } : undefined;
+    if (!platforms.length) return fail('اختر منصة واحدة على الأقل');
+    if (!text && !media) return fail('اكتب نصاً أو أرفق ملفاً');
+    if (text.length > 4096) return fail('النص أطول من 4096 حرفاً');
+    if (platforms.includes('x') && text.length > 280) return fail('نص X لا يتجاوز 280 حرفاً');
+    if (platforms.includes('instagram') && !media) return fail('إنستغرام يحتاج صورة أو فيديو');
+    const now = !b.at;
+    const at = now ? new Date() : new Date(String(b.at));
+    if (Number.isNaN(+at)) return fail('التاريخ غير صحيح');
+    if (!now && +at < Date.now() - 5 * 60_000) return fail('الوقت المختار مضى');
+    await addPost({ text, platforms, media, at: at.toISOString() });
+    if (now) await runDue(origin(req));
+  } else return fail('طلب غير معروف');
+  return Response.json(await state(), { headers: noStore });
+}

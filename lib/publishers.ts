@@ -1,0 +1,174 @@
+// النشر الفعلي على كل منصة. كل دالة ترجع { ok, url?, error?, pending? }.
+// pending: معرّف عملية لم تكتمل بعد (مثل معالجة فيديو إنستغرام)، تُستكمل في الدورة التالية.
+import { get } from '@vercel/blob';
+import { createHmac, randomBytes } from 'node:crypto';
+import { getSetting } from './settings';
+import type { PublishResult, SchedPlatform, ScheduledPost } from './types';
+
+const GRAPH_V = () => process.env.FB_GRAPH_VERSION || 'v23.0';
+
+// ما الذي ينقص كل منصة حتى تنشر؟ null = جاهزة.
+export async function missingFor(k: SchedPlatform): Promise<string | null> {
+  if (k === 'telegram') return (await getSetting('TELEGRAM_BOT_TOKEN')) ? null : 'أضف مفتاح بوت تليجرام من الإعدادات';
+  if (k === 'instagram') return (await getSetting('IG_ACCESS_TOKEN')) || (await getSetting('FB_PAGE_TOKEN')) ? null : 'يحتاج مفتاح صفحة فيسبوك المربوطة بإنستغرام';
+  const keys = ['X_API_KEY', 'X_API_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_SECRET'];
+  for (const key of keys) if (!(await getSetting(key))) return 'يحتاج مفاتيح X API (اشتراك مدفوع)';
+  return null;
+}
+
+export async function publish(k: SchedPlatform, p: ScheduledPost, origin: string, pending?: string): Promise<PublishResult> {
+  const miss = await missingFor(k);
+  if (miss) return { ok: false, error: miss, fatal: true };
+  if (k === 'telegram') return telegram(p);
+  if (k === 'instagram') return instagram(p, origin, pending);
+  return x(p);
+}
+
+async function mediaBlob(p: ScheduledPost): Promise<Blob> {
+  const r = await get(p.media!.pathname, { access: 'private', useCache: false });
+  if (!r || r.statusCode !== 200) throw new Error('الملف المرفق لم يعد موجوداً');
+  return new Blob([await new Response(r.stream).arrayBuffer()], { type: p.media!.contentType });
+}
+
+// رابط مؤقت موقّع للملف المرفق، لأن إنستغرام يسحب الصورة أو الفيديو من رابط عام.
+export function signMedia(id: string, exp: number) {
+  return createHmac('sha256', process.env.SETTINGS_SECRET || process.env.ADMIN_KEY || '').update(`${id}.${exp}`).digest('base64url');
+}
+const mediaUrl = (origin: string, p: ScheduledPost) => {
+  const exp = Date.now() + 6 * 3600_000;
+  return `${origin}/api/schedule/media/${p.id}?exp=${exp}&sig=${signMedia(p.id, exp)}`;
+};
+
+// ───────── تليجرام: بوت مشرف في القناة ─────────
+async function telegram(p: ScheduledPost): Promise<PublishResult> {
+  const token = await getSetting('TELEGRAM_BOT_TOKEN');
+  const chat = (await getSetting('TELEGRAM_CHAT_ID')) || '@awqaflibya';
+  const api = (m: string, body: FormData | object) => fetch(`https://api.telegram.org/bot${token}/${m}`, body instanceof FormData
+    ? { method: 'POST', body } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+  const text = p.text.trim();
+  let res: any;
+  if (p.media) {
+    const fd = new FormData();
+    const field = p.media.kind === 'video' ? 'video' : 'photo';
+    fd.set('chat_id', chat);
+    fd.set(field, await mediaBlob(p), p.media.name);
+    if (p.media.kind === 'video') fd.set('supports_streaming', 'true');
+    const captionFits = text.length <= 1024;
+    if (text && captionFits) fd.set('caption', text);
+    res = await api(p.media.kind === 'video' ? 'sendVideo' : 'sendPhoto', fd);
+    if (res.ok && text && !captionFits) res = await api('sendMessage', { chat_id: chat, text });
+  } else {
+    if (!text) return { ok: false, error: 'لا يوجد نص ولا ملف' };
+    res = await api('sendMessage', { chat_id: chat, text });
+  }
+  if (!res.ok) return { ok: false, error: tgError(res.description) };
+  const m = res.result;
+  return { ok: true, url: m.chat?.username ? `https://t.me/${m.chat.username}/${m.message_id}` : undefined };
+}
+const tgError = (d = '') =>
+  /chat not found/i.test(d) ? 'القناة غير موجودة. تأكد من معرّف القناة في الإعدادات' :
+  /not enough rights|administrator|member/i.test(d) ? 'البوت ليس مشرفاً في القناة أو لا يملك صلاحية النشر' :
+  /unauthorized/i.test(d) ? 'مفتاح البوت غير صحيح' :
+  /too big|too large/i.test(d) ? 'الملف أكبر من حد تليجرام للبوتات (50 ميغابايت)' : d || 'خطأ من تليجرام';
+
+// فحص اتصال البوت والقناة (يُستدعى من زر "فحص الاتصال").
+export async function checkTelegram(): Promise<{ ok: boolean; message: string }> {
+  const token = await getSetting('TELEGRAM_BOT_TOKEN');
+  if (!token) return { ok: false, message: 'أضف مفتاح البوت من الإعدادات أولاً' };
+  const chat = (await getSetting('TELEGRAM_CHAT_ID')) || '@awqaflibya';
+  const call = (m: string, q = '') => fetch(`https://api.telegram.org/bot${token}/${m}${q}`).then(r => r.json());
+  const me = await call('getMe');
+  if (!me.ok) return { ok: false, message: tgError(me.description) };
+  const mem = await call('getChatMember', `?chat_id=${encodeURIComponent(chat)}&user_id=${me.result.id}`);
+  if (!mem.ok) return { ok: false, message: tgError(mem.description) };
+  const st = mem.result;
+  if (st.status === 'creator' || (st.status === 'administrator' && st.can_post_messages !== false))
+    return { ok: true, message: `البوت @${me.result.username} مشرف في ${chat} ويقدر ينشر.` };
+  return { ok: false, message: `البوت @${me.result.username} ليس مشرفاً بصلاحية النشر في ${chat}` };
+}
+
+// ───────── إنستغرام: Graph API (Content Publishing) ─────────
+async function igTarget(): Promise<{ base: string; token: string; id: string }> {
+  const v = GRAPH_V();
+  const igToken = await getSetting('IG_ACCESS_TOKEN');
+  let id = await getSetting('IG_USER_ID');
+  if (igToken) return { base: `https://graph.instagram.com/${v}`, token: igToken, id: id || 'me' };
+  const token = (await getSetting('FB_PAGE_TOKEN'))!, base = `https://graph.facebook.com/${v}`;
+  if (!id) {
+    const pageId = await getSetting('FB_PAGE_ID');
+    if (!pageId) throw new Error('أضف رقم صفحة فيسبوك من الإعدادات');
+    const pg = await (await fetch(`${base}/${pageId}?fields=instagram_business_account&access_token=${token}`)).json();
+    if (pg.error) throw new Error(pg.error.message);
+    id = pg.instagram_business_account?.id;
+    if (!id) throw new Error('حساب إنستغرام غير مربوط بصفحة فيسبوك');
+  }
+  return { base, token, id: id! };
+}
+
+async function instagram(p: ScheduledPost, origin: string, pending?: string): Promise<PublishResult> {
+  if (!p.media) return { ok: false, error: 'إنستغرام لا يقبل منشوراً بدون صورة أو فيديو', fatal: true };
+  if (p.media.kind === 'photo' && p.media.contentType !== 'image/jpeg') return { ok: false, error: 'إنستغرام يقبل الصور بصيغة JPG فقط', fatal: true };
+  const { base, token, id } = await igTarget();
+  const post = (path: string, params: Record<string, string>) =>
+    fetch(`${base}/${path}`, { method: 'POST', body: new URLSearchParams({ ...params, access_token: token }) }).then(r => r.json());
+
+  let container = pending;
+  if (!container) {
+    const params: Record<string, string> = { caption: p.text.slice(0, 2200) };
+    if (p.media.kind === 'video') { params.media_type = 'REELS'; params.video_url = mediaUrl(origin, p); }
+    else params.image_url = mediaUrl(origin, p);
+    const c = await post(`${id}/media`, params);
+    if (c.error) return { ok: false, error: c.error.message };
+    container = c.id as string;
+  }
+  // انتظار المعالجة (الفيديو يأخذ وقتاً). إن طال نكمل في الدورة التالية.
+  for (let i = 0; i < 8; i++) {
+    const s = await (await fetch(`${base}/${container}?fields=status_code,status&access_token=${token}`)).json();
+    if (s.error) return { ok: false, error: s.error.message };
+    if (s.status_code === 'FINISHED') break;
+    if (s.status_code === 'ERROR' || s.status_code === 'EXPIRED') return { ok: false, error: `فشلت معالجة الملف في إنستغرام: ${s.status || s.status_code}` };
+    if (i === 7) return { ok: false, pending: container };
+    await new Promise(r => setTimeout(r, 5000));
+  }
+  const pub = await post(`${id}/media_publish`, { creation_id: container });
+  if (pub.error) return { ok: false, error: pub.error.message };
+  const info = await (await fetch(`${base}/${pub.id}?fields=permalink&access_token=${token}`)).json().catch(() => ({}));
+  return { ok: true, url: info.permalink };
+}
+
+// ───────── X (تويتر): API v2 بتوقيع OAuth 1.0a ─────────
+const pct = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+async function oauthHeader(method: string, url: string) {
+  const [ck, cs, at, as] = await Promise.all(['X_API_KEY', 'X_API_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_SECRET'].map(k => getSetting(k)));
+  const o: Record<string, string> = {
+    oauth_consumer_key: ck!, oauth_nonce: randomBytes(16).toString('hex'), oauth_signature_method: 'HMAC-SHA1',
+    oauth_timestamp: String(Math.floor(Date.now() / 1000)), oauth_token: at!, oauth_version: '1.0',
+  };
+  const params = Object.keys(o).sort().map(k => `${pct(k)}=${pct(o[k])}`).join('&');
+  const base = `${method}&${pct(url)}&${pct(params)}`;
+  o.oauth_signature = createHmac('sha1', `${pct(cs!)}&${pct(as!)}`).update(base).digest('base64');
+  return 'OAuth ' + Object.keys(o).sort().map(k => `${pct(k)}="${pct(o[k])}"`).join(', ');
+}
+const xErr = (j: any) => j?.detail || j?.title || j?.errors?.[0]?.message || 'خطأ من X';
+
+async function x(p: ScheduledPost): Promise<PublishResult> {
+  const body: { text: string; media?: { media_ids: string[] } } = { text: p.text.trim() };
+  if (p.media) {
+    if (p.media.kind === 'video') return { ok: false, error: 'رفع الفيديو على X غير مدعوم بعد في اللوحة، انشر النص أو صورة', fatal: true };
+    const url = 'https://api.x.com/2/media/upload';
+    const fd = new FormData();
+    fd.set('media', await mediaBlob(p), p.media.name);
+    fd.set('media_category', 'tweet_image');
+    const up = await fetch(url, { method: 'POST', headers: { authorization: await oauthHeader('POST', url) }, body: fd });
+    const uj = await up.json().catch(() => ({}));
+    const mid = uj?.data?.id || uj?.media_id_string;
+    if (!up.ok || !mid) return { ok: false, error: xErr(uj) };
+    body.media = { media_ids: [String(mid)] };
+  }
+  if (!body.text && !body.media) return { ok: false, error: 'لا يوجد نص ولا ملف' };
+  const url = 'https://api.x.com/2/tweets';
+  const r = await fetch(url, { method: 'POST', headers: { authorization: await oauthHeader('POST', url), 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j?.data?.id) return { ok: false, error: xErr(j) };
+  return { ok: true, url: `https://x.com/i/web/status/${j.data.id}` };
+}

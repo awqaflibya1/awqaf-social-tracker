@@ -2,10 +2,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../Icon';
 import { BrandLogo, type BrandInfo } from '../Brand';
+import { AdminLogin, ADMIN_SKEY as SKEY } from '../Admin';
 import type { SettingsResponse } from '@/lib/types';
 
-// الإعدادات (للأدمن فقط): مفتاح الأدمن يبقى في هذه الجلسة فقط (sessionStorage).
-const SKEY = 'awqafAdmin';
+// الإعدادات (للأدمن فقط).
 
 // الهوية: اسم اللوحة وعنوان شاشة الدخول والشعار. تُحفظ في Blob وتظهر للجميع فوراً.
 function BrandCard({ admin, storage, brand, onBrand }: { admin: string; storage: boolean; brand: BrandInfo; onBrand: (b: BrandInfo) => void }) {
@@ -66,7 +66,6 @@ function BrandCard({ admin, storage, brand, onBrand }: { admin: string; storage:
 
 export function Settings({ brand, onBrand }: { brand: BrandInfo; onBrand: (b: BrandInfo) => void }) {
   const [admin, setAdmin] = useState<string | null>(null);
-  const [input, setInput] = useState('');
   const [err, setErr] = useState('');
   const [data, setData] = useState<SettingsResponse | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -96,18 +95,7 @@ export function Settings({ brand, onBrand }: { brand: BrandInfo; onBrand: (b: Br
     finally { setBusy(null); }
   };
 
-  if (!admin || !data) {
-    const go = () => { const k = input.trim(); setInput(''); if (k) open(k); };
-    return (
-      <div className="card" id="adminLogin">
-        <h3 style={{ margin: 0 }}><span className="bubble gold"><Icon name="shield" /></span>دخول الأدمن</h3>
-        <p className="note" style={{ margin: 0 }}>هذا القسم للأدمن فقط ويحتاج مفتاح الأدمن، وهو غير مفتاح الدخول إلى اللوحة. المفاتيح تُحفظ مشفّرة على الخادم ولا تظهر كاملة لأي أحد.</p>
-        <div className="field"><Icon name="lock" /><input type="password" placeholder="مفتاح الأدمن" autoComplete="off" value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && go()} /></div>
-        <button className="btn" onClick={go}><Icon name="login" />دخول</button>
-        <p className="err">{err}</p>
-      </div>
-    );
-  }
+  if (!admin || !data) return <AdminLogin error={err} onSubmit={open} note="هذا القسم للأدمن فقط ويحتاج مفتاح الأدمن، وهو غير مفتاح الدخول إلى اللوحة. المفاتيح تُحفظ مشفّرة على الخادم ولا تظهر كاملة لأي أحد." />;
 
   const src: Record<string, string> = { settings: 'محفوظ في الإعدادات', env: 'من متغيرات البيئة' };
   return (
