@@ -10,7 +10,7 @@ export function Login({ brand, error, onSubmit }: { brand: BrandInfo; error: str
   return (
     <div id="login">
       <div className="box">
-        <BrandLogo brand={brand} />
+        <BrandLogo brand={brand} full />
         <h2>{brand.subtitle}</h2>
         <div className="field">
           <Icon name="lock" />

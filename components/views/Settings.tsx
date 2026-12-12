@@ -52,7 +52,7 @@ function BrandCard({ admin, storage, brand, onBrand }: { admin: string; storage:
           <label className="btn ghost filebtn"><Icon name="image" />{brand.logo || preview ? 'تغيير الشعار' : 'رفع شعار'}
             <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!storage || busy} onChange={e => pick(e.target.files?.[0])} />
           </label>
-          {brand.logo && !preview && <button className="btn ghost" disabled={busy} onClick={() => confirm('حذف الشعار والرجوع للأيقونة الافتراضية؟') && save(true)}><Icon name="alert" />حذف الشعار</button>}
+          {brand.logo && !preview && <button className="btn ghost" disabled={busy} onClick={() => confirm('حذف الشعار والرجوع لشعار الهيئة الافتراضي؟') && save(true)}><Icon name="alert" />حذف الشعار</button>}
         </div>
         <div className="row"><div className="field"><Icon name="text" /><input placeholder="اسم اللوحة (أعلى الصفحة)" maxLength={40} value={name} disabled={!storage} onChange={e => setName(e.target.value)} /></div></div>
         <div className="row"><div className="field"><Icon name="text" /><input placeholder="عنوان شاشة الدخول" maxLength={60} value={subtitle} disabled={!storage} onChange={e => setSubtitle(e.target.value)} /></div></div>
