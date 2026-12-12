@@ -286,6 +286,7 @@ npm run build      # نفس البناء الذي يجريه Vercel
 <!-- CHANGELOG:START -->
 | التاريخ | التحديث | بواسطة | الرمز |
 |---|---|---|---|
+| 2026-12-12 | أيقونة التطبيق الدائرية بأسماء جديدة ليتحدث سطح المكتب (#7) | Malbkshi | [`0ff5975`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/0ff5975) |
 | 2026-12-12 | شعار الشريط العلوي كاملاً بالأبيض بدون خلفية (#6) | Malbkshi | [`f5c84e3`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/f5c84e3) |
 | 2026-12-12 | أيقونة دائرية للتطبيق ونقل إجمالي المتابعين إلى الشريط العلوي (#5) | Malbkshi | [`1aff986`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/1aff986) |
 | 2026-12-12 | اعتماد شعار الهيئة في اللوحة وأيقونة التطبيق والتاب (#4) | Malbkshi | [`d589c4c`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d589c4c) |
