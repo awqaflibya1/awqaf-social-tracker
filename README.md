@@ -340,6 +340,7 @@ npm run build      # نفس البناء الذي يجريه Vercel
 <!-- CHANGELOG:START -->
 | التاريخ | التحديث | بواسطة | الرمز |
 |---|---|---|---|
+| 2026-12-13 | جدولة النشر: إضافة يوتيوب مع عنوان الفيديو (#11) | Malbkshi | [`1a2b310`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/1a2b310) |
 | 2026-12-13 | يوتيوب: الفيديوهات والتعليقات والرد عليها من اللوحة (#10) | Malbkshi | [`d60c410`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d60c410) |
 | 2026-12-13 | قسم جدولة النشر: تليجرام عبر البوت، وتجهيز إنستغرام وX (#9) | Malbkshi | [`eae12f6`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/eae12f6) |
 | 2026-12-12 | تسمية اللوحة: اللوحة الإعلامية للهيئة العامة للأوقاف والشؤون الإسلامية (#8) | Malbkshi | [`45db850`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/45db850) |
@@ -354,5 +355,4 @@ npm run build      # نفس البناء الذي يجريه Vercel
 | 2026-12-10 | تشغيل الجمع فوراً بعد حفظ أي مفتاح في الإعدادات حتى يظهر أثره في اللوحة مباشرة | Claude | [`d81fb6f`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d81fb6f) |
 | 2026-12-10 | إضافة قسم الإعدادات للأدمن: حفظ مفاتيح الـ API مشفّرة على الخادم، وإظهار عنوان القسم في الشاشات الكبيرة | Claude | [`d33e2e5`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d33e2e5) |
 | 2026-12-10 | جعل سجل التحديثات التلقائي يعيد المحاولة إذا تزامن مع رفع آخر | Claude | [`bf6b3f5`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/bf6b3f5) |
-| 2026-12-10 | توضيح قواعد تصنيف فيديوهات يوتيوب في README | Claude | [`a9e0c79`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/a9e0c79) |
 <!-- CHANGELOG:END -->
