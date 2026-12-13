@@ -11,6 +11,7 @@ import type { SchedMedia, SchedPlatform, ScheduledPost, ScheduleResponse } from 
 // النشر الفعلي يتم على الخادم (lib/schedule.ts) في دورة كل بضع دقائق.
 const PL: { k: SchedPlatform; label: string; icon: string; cls: string }[] = [
   { k: 'telegram', label: 'تليجرام', icon: 'telegram', cls: 'tg' },
+  { k: 'youtube', label: 'يوتيوب', icon: 'youtube', cls: 'yt' },
   { k: 'instagram', label: 'إنستغرام', icon: 'instagram', cls: 'ig' },
   { k: 'x', label: 'X', icon: 'x', cls: 'x' },
 ];
@@ -26,6 +27,7 @@ const size = (b: number) => b > 1048576 ? `${(b / 1048576).toFixed(1)} م.ب` : 
 
 function Composer({ admin, data, onDone }: { admin: string; data: ScheduleResponse; onDone: (d: ScheduleResponse) => void }) {
   const [text, setText] = useState('');
+  const [title, setTitle] = useState('');
   const [plats, setPlats] = useState<SchedPlatform[]>(['telegram']);
   const [when, setWhen] = useState(() => toLocal(Date.now() + 3600_000));
   const [file, setFile] = useState<File | null>(null);
@@ -41,7 +43,7 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
     setErr(''); setMsg('');
     if (!f) return;
     if (!/^(image\/(jpeg|png|webp)|video\/(mp4|quicktime))$/.test(f.type)) return setErr('اختر صورة (JPG أو PNG أو WebP) أو فيديو MP4');
-    if (f.size > 50 * 1048576) return setErr('الملف أكبر من 50 ميغابايت، وهو حد تليجرام للبوتات');
+    if (f.size > 500 * 1048576) return setErr('الملف أكبر من 500 ميغابايت');
     setFile(f); setPreview(URL.createObjectURL(f));
   };
   const clearFile = () => { setFile(null); setPreview(null); };
@@ -52,14 +54,18 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
     if (plats.includes('instagram') && !file) w.push('إنستغرام يحتاج صورة أو فيديو');
     if (plats.includes('instagram') && file?.type.startsWith('image/') && file.type !== 'image/jpeg') w.push('إنستغرام يقبل الصور بصيغة JPG فقط');
     if (plats.includes('x') && file?.type.startsWith('video/')) w.push('رفع الفيديو على X غير مدعوم بعد');
+    if (plats.includes('youtube') && !file?.type.startsWith('video/')) w.push('يوتيوب يحتاج فيديو مرفقاً');
+    if (plats.includes('youtube') && !title.trim()) w.push('اكتب عنوان الفيديو ليوتيوب');
+    if (plats.includes('telegram') && file && file.size > 50 * 1048576) w.push('الملف أكبر من 50 ميغابايت: تليجرام لا يقبله من البوت، ألغِ اختيار تليجرام أو صغّر الفيديو');
     if (plats.includes('telegram') && file && text.length > 1024) w.push('النص أطول من 1024 حرفاً: سيُنشر في تليجرام كرسالة منفصلة بعد الملف');
     return w;
-  }, [plats, text, file]);
+  }, [plats, text, title, file]);
 
   const submit = async (now: boolean) => {
     setErr(''); setMsg('');
     if (!plats.length) return setErr('اختر منصة واحدة على الأقل');
     if (!text.trim() && !file) return setErr('اكتب نصاً أو أرفق ملفاً');
+    if (plats.includes('youtube') && !title.trim()) return setErr('اكتب عنوان الفيديو ليوتيوب');
     if (!now && Date.parse(fromLocal(when)) < Date.now() - 60_000) return setErr('الوقت المختار مضى');
     if (now && !confirm('نشر هذا الموضوع الآن على المنصات المختارة؟')) return;
     setBusy(true);
@@ -76,11 +82,11 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
       }
       const r = await fetch('/api/schedule', {
         method: 'POST', headers: { 'x-admin-key': admin, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'create', text, platforms: plats, media, at: now ? null : fromLocal(when) }),
+        body: JSON.stringify({ action: 'create', text, title, platforms: plats, media, at: now ? null : fromLocal(when) }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'حدث خطأ');
-      onDone(j); setText(''); clearFile();
+      onDone(j); setText(''); setTitle(''); clearFile();
       setMsg(now ? 'تم إرسال المنشور. تابع النتيجة في القائمة بالأسفل.' : `تمت الجدولة: ${dateTime(fromLocal(when))}`);
     } catch (e) { setErr((e as Error).message === 'unauthorized' ? 'مفتاح الأدمن غير صحيح' : (e as Error).message); }
     finally { setBusy(false); setProgress(null); }
@@ -89,7 +95,11 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
   return (
     <div className="card compose">
       <h3><span className="bubble"><Icon name="pen" /></span>موضوع جديد</h3>
-      <textarea placeholder="اكتب نص المنشور هنا…" value={text} maxLength={4096} rows={6} onChange={e => setText(e.target.value)} />
+      {plats.includes('youtube') && <>
+        <div className="field"><Icon name="youtube" /><input placeholder="عنوان الفيديو على يوتيوب (مطلوب)" maxLength={100} value={title} onChange={e => setTitle(e.target.value)} /></div>
+        <div className="counter">{fmt(title.length)} / 100</div>
+      </>}
+      <textarea placeholder={plats.includes('youtube') ? 'نص المنشور (يصير وصف الفيديو في يوتيوب)…' : 'اكتب نص المنشور هنا…'} value={text} maxLength={4096} rows={6} onChange={e => setText(e.target.value)} />
       <div className="counter">{fmt(text.length)} حرف</div>
 
       <div className="lbl2">المنصات</div>
@@ -142,7 +152,7 @@ function PostItem({ p, act }: { p: ScheduledPost; act: (action: string, id: stri
     <div className="item sched">
       <span className={`bubble ${cls}`}><Icon name={icon} /></span>
       <div className="body">
-        <div className="ttl">{p.text || (p.media ? p.media.name : '')}</div>
+        <div className="ttl">{p.title && <b>{p.title}<br /></b>}{p.text || (p.media ? p.media.name : '')}</div>
         <div className="meta">
           <span className="chip"><Icon name="calendar" />{dateTime(p.doneAt || p.at)}</span>
           <span className={`chip ${p.status === 'done' ? 'up' : p.status === 'failed' ? 'down' : ''}`}>{label}</span>
@@ -222,7 +232,7 @@ export function Schedule() {
           </ol>
           <button className="btn sec" onClick={async () => { setTg(null); try { setTg(await call(admin, { action: 'check-telegram' })); } catch (e) { setTg({ ok: false, message: (e as Error).message }); } }}><Icon name="shield" />فحص الاتصال</button>
           {tg && (tg.ok ? <div className="ok">{tg.message}</div> : <p className="err">{tg.message}</p>)}
-          <p className="note"><b>إنستغرام:</b> يحتاج مفتاح صفحة فيسبوك المربوطة بالحساب وصلاحية instagram_content_publish، وكل منشور لازم فيه صورة JPG أو فيديو.<br /><b>X:</b> يحتاج اشتراك X API مدفوع ومفاتيحه الأربعة في الإعدادات.</p>
+          <p className="note"><b>إنستغرام:</b> يحتاج مفتاح صفحة فيسبوك المربوطة بالحساب وصلاحية instagram_content_publish، وكل منشور لازم فيه صورة JPG أو فيديو.<br /><b>X:</b> يحتاج اشتراك X API مدفوع ومفاتيحه الأربعة في الإعدادات.<br /><b>يوتيوب:</b> يستخدم ربط القناة من قسم يوتيوب. يحتاج فيديو وعنواناً، والنص يصير الوصف. الحد 100 فيديو يومياً.</p>
         </div>
       </div>
 

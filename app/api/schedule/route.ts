@@ -8,7 +8,7 @@ import type { SchedPlatform, ScheduleResponse } from '@/lib/types';
 // GET: القائمة وجاهزية كل منصة. POST {action}: create | delete | retry | check-telegram.
 export const maxDuration = 300;
 const noStore = { 'cache-control': 'no-store' };
-const PLATS: SchedPlatform[] = ['telegram', 'instagram', 'x'];
+const PLATS: SchedPlatform[] = ['telegram', 'youtube', 'instagram', 'x'];
 const origin = (req: Request) => process.env.VERCEL_PROJECT_PRODUCTION_URL && process.env.VERCEL_ENV === 'production'
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : new URL(req.url).origin;
 
@@ -45,11 +45,19 @@ export async function POST(req: Request) {
     if (text.length > 4096) return fail('النص أطول من 4096 حرفاً');
     if (platforms.includes('x') && text.length > 280) return fail('نص X لا يتجاوز 280 حرفاً');
     if (platforms.includes('instagram') && !media) return fail('إنستغرام يحتاج صورة أو فيديو');
+    const title = String(b.title || '').trim().replace(/[<>]/g, '');
+    if (platforms.includes('youtube')) {
+      if (media?.kind !== 'video') return fail('يوتيوب يحتاج فيديو مرفقاً');
+      if (!title) return fail('اكتب عنوان الفيديو ليوتيوب');
+      if (title.length > 100) return fail('عنوان يوتيوب لا يتجاوز 100 حرف');
+      if (text.length > 5000) return fail('وصف يوتيوب لا يتجاوز 5000 حرف');
+    }
+    if (platforms.includes('telegram') && media && media.size > 50 * 1048576) return fail('تليجرام لا يقبل ملفات أكبر من 50 ميغابايت من البوت');
     const now = !b.at;
     const at = now ? new Date() : new Date(String(b.at));
     if (Number.isNaN(+at)) return fail('التاريخ غير صحيح');
     if (!now && +at < Date.now() - 5 * 60_000) return fail('الوقت المختار مضى');
-    await addPost({ text, platforms, media, at: at.toISOString() });
+    await addPost({ text, title: platforms.includes('youtube') ? title : undefined, platforms, media, at: at.toISOString() });
     if (now) await runDue(origin(req));
   } else return fail('طلب غير معروف');
   return Response.json(await state(), { headers: noStore });

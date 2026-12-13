@@ -3,6 +3,7 @@
 import { get } from '@vercel/blob';
 import { createHmac, randomBytes } from 'node:crypto';
 import { getSetting } from './settings';
+import { uploadVideo, YtError } from './youtube';
 import type { PublishResult, SchedPlatform, ScheduledPost } from './types';
 
 const GRAPH_V = () => process.env.FB_GRAPH_VERSION || 'v23.0';
@@ -11,6 +12,10 @@ const GRAPH_V = () => process.env.FB_GRAPH_VERSION || 'v23.0';
 export async function missingFor(k: SchedPlatform): Promise<string | null> {
   if (k === 'telegram') return (await getSetting('TELEGRAM_BOT_TOKEN')) ? null : 'أضف مفتاح بوت تليجرام من الإعدادات';
   if (k === 'instagram') return (await getSetting('IG_ACCESS_TOKEN')) || (await getSetting('FB_PAGE_TOKEN')) ? null : 'يحتاج مفتاح صفحة فيسبوك المربوطة بإنستغرام';
+  if (k === 'youtube') {
+    if (!(await getSetting('GOOGLE_CLIENT_ID')) || !(await getSetting('GOOGLE_CLIENT_SECRET'))) return 'يحتاج Google Client ID و Secret في الإعدادات';
+    return (await getSetting('YOUTUBE_REFRESH_TOKEN')) ? null : 'اربط القناة من قسم يوتيوب (زر «ربط القناة»)';
+  }
   const keys = ['X_API_KEY', 'X_API_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_SECRET'];
   for (const key of keys) if (!(await getSetting(key))) return 'يحتاج مفاتيح X API (اشتراك مدفوع)';
   return null;
@@ -21,6 +26,7 @@ export async function publish(k: SchedPlatform, p: ScheduledPost, origin: string
   if (miss) return { ok: false, error: miss, fatal: true };
   if (k === 'telegram') return telegram(p);
   if (k === 'instagram') return instagram(p, origin, pending);
+  if (k === 'youtube') return youtube(p);
   return x(p);
 }
 
@@ -171,4 +177,18 @@ async function x(p: ScheduledPost): Promise<PublishResult> {
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j?.data?.id) return { ok: false, error: xErr(j) };
   return { ok: true, url: `https://x.com/i/web/status/${j.data.id}` };
+}
+
+// ───────── يوتيوب: رفع الفيديو بحساب القناة المربوط (OAuth من قسم يوتيوب) ─────────
+async function youtube(p: ScheduledPost): Promise<PublishResult> {
+  if (p.media?.kind !== 'video') return { ok: false, error: 'يوتيوب يحتاج فيديو مرفقاً', fatal: true };
+  if (!p.title?.trim()) return { ok: false, error: 'عنوان الفيديو مطلوب ليوتيوب', fatal: true };
+  const r = await get(p.media.pathname, { access: 'private', useCache: false });
+  if (!r || r.statusCode !== 200) return { ok: false, error: 'الملف المرفق لم يعد موجوداً', fatal: true };
+  try {
+    const v = await uploadVideo({ title: p.title.trim(), description: p.text, contentType: p.media.contentType, size: r.blob.size ?? p.media.size, body: r.stream });
+    return { ok: true, url: v.url };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message, fatal: e instanceof YtError && e.status === 409 };
+  }
 }
