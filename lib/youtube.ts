@@ -20,6 +20,8 @@ function explain(j: any, fallback: string): string {
     keyInvalid: 'مفتاح YouTube API غير صحيح',
     forbidden: 'الحساب المربوط لا يملك صلاحية على هذه القناة',
     insufficientPermissions: 'الربط لا يملك صلاحية الرد. أعد الربط ووافق على كل الصلاحيات',
+    uploadLimitExceeded: 'وصلت القناة لحد الرفع اليومي في يوتيوب. حاول غداً',
+    youtubeSignupRequired: 'الحساب المربوط لا يملك قناة يوتيوب',
     processingFailure: 'رفض يوتيوب التعليق. جرّب نصاً آخر',
   };
   return map[reason] || j?.error?.message || fallback;
@@ -162,7 +164,7 @@ export async function disconnect() {
 }
 
 let token: { v: string; exp: number } | null = null;
-async function accessToken(): Promise<string> {
+export async function accessToken(): Promise<string> {
   if (token && token.exp > Date.now() + 60_000) return token.v;
   const c = await client(), rt = await getSetting('YOUTUBE_REFRESH_TOKEN');
   if (!c || !rt) throw new YtError('اربط قناة يوتيوب أولاً (زر «ربط القناة»)', 409);
@@ -195,4 +197,29 @@ export async function status(): Promise<YtStatus> {
   let meta: { title?: string; at?: string } = {};
   try { meta = info ? JSON.parse(info) : {}; } catch {}
   return { apiKey: !!(await getSetting('YOUTUBE_API_KEY')), client: !!c, connected: !!rt, channelTitle: meta.title || null, connectedAt: meta.at || null };
+}
+
+/* ---------- رفع فيديو (من قسم جدولة النشر) ---------- */
+// رفع قابل للاستئناف (resumable): نطلب رابط رفع ثم نرسل الملف دفعة واحدة كـ stream.
+// الصلاحية youtube.force-ssl تكفي للرفع، فلا حاجة لإعادة الربط. الحد الافتراضي 100 رفع يومياً.
+export async function uploadVideo(o: { title: string; description: string; contentType: string; size: number; body: ReadableStream<Uint8Array>; privacy?: string }): Promise<{ id: string; url: string }> {
+  const t = await accessToken();
+  const meta = {
+    snippet: { title: o.title.slice(0, 100), description: o.description.slice(0, 5000), categoryId: '22', defaultLanguage: 'ar' },
+    status: { privacyStatus: o.privacy || 'public', selfDeclaredMadeForKids: false },
+  };
+  const init = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-type': o.contentType, 'x-upload-content-length': String(o.size) },
+    body: JSON.stringify(meta),
+  });
+  const loc = init.headers.get('location');
+  if (!init.ok || !loc) throw new YtError(explain(await init.json().catch(() => ({})), `تعذّر بدء الرفع على يوتيوب (${init.status})`));
+  const up = await fetch(loc, {
+    method: 'PUT', headers: { 'content-type': o.contentType, 'content-length': String(o.size) },
+    body: o.body, duplex: 'half',
+  } as RequestInit & { duplex: 'half' });
+  const j = await up.json().catch(() => ({}));
+  if (!up.ok || !j.id) throw new YtError(explain(j, `فشل رفع الفيديو على يوتيوب (${up.status})`));
+  return { id: j.id, url: `https://youtu.be/${j.id}` };
 }

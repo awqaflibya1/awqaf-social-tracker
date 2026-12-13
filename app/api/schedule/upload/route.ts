@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 
 // رفع الصور والفيديو مباشرة من المتصفح إلى Blob الخاص (بدون المرور بالخادم، فلا حدّ 4.5 ميغابايت).
 // هذا المسار يصدر فقط إذناً مؤقتاً للرفع، وبشرط مفتاح الأدمن (يُرسل في clientPayload).
-const MAX = 50 * 1024 * 1024; // حد تليجرام للبوتات
+const MAX = 500 * 1024 * 1024; // 500 ميغابايت (تليجرام وحده حدّه 50، ويُتحقق منه عند الجدولة)
 const isAdmin = (k: string | null) => {
   const a = process.env.ADMIN_KEY;
   if (!a || !k) return false;

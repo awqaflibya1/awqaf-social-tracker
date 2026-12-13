@@ -54,7 +54,7 @@ export async function listPosts(): Promise<ScheduledPost[]> {
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-export async function addPost(p: Pick<ScheduledPost, 'text' | 'platforms' | 'at' | 'media'>): Promise<ScheduledPost> {
+export async function addPost(p: Pick<ScheduledPost, 'text' | 'title' | 'platforms' | 'at' | 'media'>): Promise<ScheduledPost> {
   const post: ScheduledPost = { id: newId(), createdAt: new Date().toISOString(), status: 'scheduled', results: {}, ...p };
   await mutate(d => { d.posts.push(post); return true; });
   return post;
