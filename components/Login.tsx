@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Icon } from './Icon';
 import { BrandLogo, type BrandInfo } from './Brand';
 import { InstallButton } from './Install';
+import { LegalLinks } from './Legal';
 
 export function Login({ brand, error, onSubmit }: { brand: BrandInfo; error: string; onSubmit: (key: string) => void }) {
   const [key, setKey] = useState('');
@@ -20,6 +21,7 @@ export function Login({ brand, error, onSubmit }: { brand: BrandInfo; error: str
         <button onClick={go}><Icon name="login" />دخول</button>
         <p id="err">{error}</p>
         <InstallButton className="install" />
+        <LegalLinks />
       </div>
     </div>
   );

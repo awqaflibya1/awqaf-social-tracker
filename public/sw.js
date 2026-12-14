@@ -1,6 +1,6 @@
 // عامل الخدمة: يجعل اللوحة قابلة للتثبيت كتطبيق، ويحفظ ملفات الواجهة لتفتح بسرعة.
 // البيانات (/api) لا تُحفظ أبداً، تُجلب دائماً من الخادم.
-const CACHE = 'awqaf-v7';
+const CACHE = 'awqaf-v8';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/', '/icons/app-round-192.png'])).then(() => self.skipWaiting()));
@@ -23,10 +23,12 @@ self.addEventListener('fetch', e => {
     return;
   }
   // الصفحات: من الشبكة أولاً، وعند انقطاع الإنترنت نعرض آخر نسخة محفوظة.
+  // كل صفحة تُحفظ باسمها (/ و /privacy و /terms) حتى لا تحلّ صفحة محل اللوحة.
   if (req.mode === 'navigate') {
+    const key = url.pathname;
     e.respondWith(fetch(req).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('/', copy)); }
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }
       return res;
-    }).catch(() => caches.match('/')));
+    }).catch(() => caches.match(key).then(hit => hit || caches.match('/'))));
   }
 });
