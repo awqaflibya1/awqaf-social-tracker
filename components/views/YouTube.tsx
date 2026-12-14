@@ -27,6 +27,8 @@ async function post<T>(admin: string, body: object): Promise<T> {
 }
 
 // PT1H2M3S → 1:02:03
+// 1080 → 1080p، 2160 → 4K
+const resLabel = (h: number) => h >= 2160 ? '4K' : h >= 1440 ? '1440p' : `${h}p`;
 const dur = (d: string | null) => {
   const m = d?.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
   if (!m) return '';
@@ -144,9 +146,14 @@ function VideoItem({ v, onOpen }: { v: YtVideo; onOpen: () => void }) {
           <span className="chip"><Icon name="eye" />{fmt(v.views)}</span>
           <span className="chip like"><Icon name="heart" />{fmt(v.likes)}</span>
           <span className="chip"><Icon name="comment" />{fmt(v.comments)}</span>
+          <span className="chip" title={v.height ? 'دقة الملف الأصلي المرفوع' : 'الدقة الدقيقة تظهر بعد ربط القناة'}><Icon name="video" />{v.height ? resLabel(v.height) : v.hd ? 'HD' : 'SD'}</span>
         </div>
       </div>
-      <button className="btn sec" onClick={onOpen} disabled={v.comments === 0}><Icon name="comment" />التعليقات</button>
+      <div className="yt-acts">
+        <a className="btn sec dl" href={`https://studio.youtube.com/video/${v.id}/edit`} target="_blank" rel="noopener"
+          title="تحميل من YouTube Studio: افتح القائمة ⋮ بجانب «حفظ» ثم «تنزيل». يتطلب الدخول بحساب مدير القناة"><Icon name="download" />تحميل</a>
+        <button className="btn sec" onClick={onOpen} disabled={v.comments === 0}><Icon name="comment" />التعليقات</button>
+      </div>
     </div>
   );
 }

@@ -41,7 +41,7 @@ export interface ScheduledPost {
 export interface ScheduleResponse { posts: ScheduledPost[]; missing: Record<SchedPlatform, string | null>; storage: boolean; }
 
 // يوتيوب: الفيديوهات والتعليقات
-export interface YtVideo { id: string; title: string; publishedAt: string | null; thumb: string | null; duration: string | null; views: number | null; likes: number | null; comments: number | null; }
+export interface YtVideo { id: string; title: string; publishedAt: string | null; thumb: string | null; duration: string | null; hd: boolean; height: number | null; views: number | null; likes: number | null; comments: number | null; }
 export interface YtComment { id: string; author: string; avatar: string | null; authorChannelId: string | null; text: string; likes: number; publishedAt: string | null; fromChannel: boolean; }
 export interface YtThread { id: string; videoId: string; top: YtComment; replyCount: number; canReply: boolean; replies: YtComment[]; answered: boolean; }
 export interface YtStatus { apiKey: boolean; client: boolean; connected: boolean; channelTitle: string | null; connectedAt: string | null; }

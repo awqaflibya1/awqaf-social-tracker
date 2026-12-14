@@ -173,7 +173,7 @@ nav.side button .pill.ig{color:#C13584}
 .yt-video .thumb em{position:absolute;bottom:5px;inset-inline-start:5px;background:rgba(0,0,0,.75);color:#fff;font-style:normal;font-size:11px;padding:1px 6px;border-radius:6px;direction:ltr}
 .yt-video .body{min-width:170px}
 .chip.like{background:#fdeaea;color:#c53434}
-@media(max-width:600px){.yt-video .thumb{width:118px}.yt-video .body{min-width:0;flex:1 1 150px}.yt-video>.btn{width:100%}.cmt.rep{margin-inline-start:24px}}
+@media(max-width:600px){.yt-video .thumb{width:118px}.yt-video .body{min-width:0;flex:1 1 150px}.cmt.rep{margin-inline-start:24px}}
 .btn.back{justify-self:start}.rot{display:inline-flex;transform:rotate(90deg)}
 .yt-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
 .yt-filter label{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600}
@@ -209,3 +209,5 @@ nav.side button .pill.ig{color:#C13584}
 .legal-doc[dir=ltr]{font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.7}
 #login .legal-links{margin:0;display:flex;gap:8px;justify-content:center;font-size:13px;color:var(--muted)}
 #login .legal-links a{color:var(--muted)}
+.yt-acts{display:flex;gap:8px;flex-wrap:wrap}.yt-acts .btn{text-decoration:none}
+@media(max-width:600px){.yt-acts{width:100%}.yt-acts .btn{flex:1}}
