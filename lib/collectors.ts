@@ -87,7 +87,9 @@ export async function collectFacebook(): Promise<AccountResult> {
     const st = p.status_type || '';
     const type = /video/.test(st) ? 'video' : /photo/.test(st) ? 'photo' : /link|shared/.test(st) ? 'link' : 'text';
     const metric = (name: string): number | undefined => {
-      const v = (p.insights?.data || []).find((r: any) => r.name === name)?.values?.[0]?.value;
+      // قد يرجع المقياس بأكثر من فترة (lifetime و day)؛ نعتمد lifetime.
+      const rows = (p.insights?.data || []).filter((r: any) => r.name === name);
+      const v = (rows.find((r: any) => r.period === 'lifetime') || rows[0])?.values?.[0]?.value;
       return typeof v === 'number' ? v : undefined;
     };
     const views = metric('post_media_view') ?? null, reach = metric('post_total_media_view_unique');
