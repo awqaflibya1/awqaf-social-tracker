@@ -352,6 +352,7 @@ npm run build      # نفس البناء الذي يجريه Vercel
 <!-- CHANGELOG:START -->
 | التاريخ | التحديث | بواسطة | الرمز |
 |---|---|---|---|
+| 2026-12-17 | يوتيوب: زر تحميل عبر YouTube Studio وشارة الدقة (#13) | Malbkshi | [`3d99616`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/3d99616) |
 | 2026-12-14 | إضافة صفحتي سياسة الخصوصية وشروط الاستخدام (#12) | Malbkshi | [`f130ebf`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/f130ebf) |
 | 2026-12-13 | جدولة النشر: إضافة يوتيوب مع عنوان الفيديو (#11) | Malbkshi | [`1a2b310`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/1a2b310) |
 | 2026-12-13 | يوتيوب: الفيديوهات والتعليقات والرد عليها من اللوحة (#10) | Malbkshi | [`d60c410`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d60c410) |
@@ -366,5 +367,4 @@ npm run build      # نفس البناء الذي يجريه Vercel
 | 2026-12-10 | نقل اللوحة إلى Next.js وReact وTypeScript وإضافة إنستغرام (#1) | Malbkshi | [`9a17bf8`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/9a17bf8) |
 | 2026-12-10 | إضافة حساب الهيئة على إنستغرام (awqaf_ly) إلى سجل الحسابات | Claude | [`5e907a0`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/5e907a0) |
 | 2026-12-10 | تشغيل الجمع فوراً بعد حفظ أي مفتاح في الإعدادات حتى يظهر أثره في اللوحة مباشرة | Claude | [`d81fb6f`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d81fb6f) |
-| 2026-12-10 | إضافة قسم الإعدادات للأدمن: حفظ مفاتيح الـ API مشفّرة على الخادم، وإظهار عنوان القسم في الشاشات الكبيرة | Claude | [`d33e2e5`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d33e2e5) |
 <!-- CHANGELOG:END -->
