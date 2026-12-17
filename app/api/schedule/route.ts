@@ -2,6 +2,7 @@ import { adminGuard as guard } from '@/lib/auth';
 import { hasStore } from '@/lib/store';
 import { addPost, listPosts, removePost, retryPost, runDue } from '@/lib/schedule';
 import { checkTelegram, missingFor } from '@/lib/publishers';
+import { listPages } from '@/lib/fbpages';
 import type { SchedPlatform, ScheduleResponse } from '@/lib/types';
 
 // جدولة المنشورات (للأدمن فقط).
@@ -14,7 +15,8 @@ const origin = (req: Request) => process.env.VERCEL_PROJECT_PRODUCTION_URL && pr
 
 async function state(): Promise<ScheduleResponse> {
   const missing = Object.fromEntries(await Promise.all(PLATS.map(async k => [k, await missingFor(k)]))) as ScheduleResponse['missing'];
-  return { posts: hasStore() ? await listPosts() : [], missing, storage: hasStore() };
+  const fb = await listPages().catch(() => ({ pages: [], main: null }));
+  return { posts: hasStore() ? await listPosts() : [], missing, storage: hasStore(), fbPages: fb.pages, fbMain: fb.main };
 }
 
 export async function GET(req: Request) {
@@ -45,6 +47,17 @@ export async function POST(req: Request) {
     if (text.length > 4096) return fail('النص أطول من 4096 حرفاً');
     if (platforms.includes('x') && text.length > 280) return fail('نص X لا يتجاوز 280 حرفاً');
     if (platforms.includes('instagram') && !media) return fail('إنستغرام يحتاج صورة أو فيديو');
+    // صفحات فيسبوك: من صفحات الحساب فقط، والافتراضي الصفحة الرئيسية.
+    let fbPages: string[] | undefined;
+    if (platforms.includes('facebook')) {
+      const { pages, main } = await listPages();
+      const known = new Set(pages.map(p => p.id));
+      const asked: string[] = (Array.isArray(b.fbPages) ? b.fbPages : []).map((x: unknown) => String(x));
+      const chosen = [...new Set(asked)].filter(id => known.has(id));
+      if (!chosen.length && main) chosen.push(main);
+      if (!chosen.length) return fail('اختر صفحة فيسبوك واحدة على الأقل');
+      fbPages = chosen;
+    }
     const title = String(b.title || '').trim().replace(/[<>]/g, '');
     if (platforms.includes('youtube')) {
       if (media?.kind !== 'video') return fail('يوتيوب يحتاج فيديو مرفقاً');
@@ -57,7 +70,7 @@ export async function POST(req: Request) {
     const at = now ? new Date() : new Date(String(b.at));
     if (Number.isNaN(+at)) return fail('التاريخ غير صحيح');
     if (!now && +at < Date.now() - 5 * 60_000) return fail('الوقت المختار مضى');
-    await addPost({ text, title: platforms.includes('youtube') ? title : undefined, platforms, media, at: at.toISOString() });
+    await addPost({ text, title: platforms.includes('youtube') ? title : undefined, platforms, media, fbPages, at: at.toISOString() });
     if (now) await runDue(origin(req));
   } else return fail('طلب غير معروف');
   return Response.json(await state(), { headers: noStore });

@@ -3,6 +3,7 @@
 import { get } from '@vercel/blob';
 import { createHmac, randomBytes } from 'node:crypto';
 import { getSetting } from './settings';
+import { listPages, pageToken } from './fbpages';
 import { uploadVideo, YtError } from './youtube';
 import type { PublishResult, SchedPlatform, ScheduledPost } from './types';
 
@@ -11,8 +12,8 @@ const GRAPH_V = () => process.env.FB_GRAPH_VERSION || 'v23.0';
 // ما الذي ينقص كل منصة حتى تنشر؟ null = جاهزة.
 export async function missingFor(k: SchedPlatform): Promise<string | null> {
   if (k === 'telegram') return (await getSetting('TELEGRAM_BOT_TOKEN')) ? null : 'أضف مفتاح بوت تليجرام من الإعدادات';
-  if (k === 'facebook') return (await getSetting('FB_PAGE_ID')) && (await getSetting('FB_PAGE_TOKEN')) ? null : 'أضف رقم صفحة فيسبوك ومفتاحها من الإعدادات';
-  if (k === 'instagram') return (await getSetting('IG_ACCESS_TOKEN')) || (await getSetting('FB_PAGE_TOKEN')) ? null : 'يحتاج مفتاح صفحة فيسبوك المربوطة بإنستغرام';
+  if (k === 'facebook') return (await getSetting('FB_PAGE_ID')) && (await pageToken()) ? null : 'أضف رقم صفحة فيسبوك ومفتاحها (أو توكن المستخدم الممدّد) من الإعدادات';
+  if (k === 'instagram') return (await getSetting('IG_ACCESS_TOKEN')) || (await pageToken()) ? null : 'يحتاج مفتاح صفحة فيسبوك المربوطة بإنستغرام';
   if (k === 'youtube') {
     if (!(await getSetting('GOOGLE_CLIENT_ID')) || !(await getSetting('GOOGLE_CLIENT_SECRET'))) return 'يحتاج Google Client ID و Secret في الإعدادات';
     return (await getSetting('YOUTUBE_REFRESH_TOKEN')) ? null : 'اربط القناة من قسم يوتيوب (زر «ربط القناة»)';
@@ -22,11 +23,11 @@ export async function missingFor(k: SchedPlatform): Promise<string | null> {
   return null;
 }
 
-export async function publish(k: SchedPlatform, p: ScheduledPost, origin: string, pending?: string): Promise<PublishResult> {
+export async function publish(k: SchedPlatform, p: ScheduledPost, origin: string, pending?: string, prev?: PublishResult): Promise<PublishResult> {
   const miss = await missingFor(k);
   if (miss) return { ok: false, error: miss, fatal: true };
   if (k === 'telegram') return telegram(p);
-  if (k === 'facebook') return facebook(p, origin);
+  if (k === 'facebook') return facebook(p, origin, prev);
   if (k === 'instagram') return instagram(p, origin, pending);
   if (k === 'youtube') return youtube(p);
   return x(p);
@@ -95,10 +96,10 @@ export async function checkTelegram(): Promise<{ ok: boolean; message: string }>
   return { ok: false, message: `البوت @${me.result.username} ليس مشرفاً بصلاحية النشر في ${chat}` };
 }
 
-// ───────── فيسبوك: النشر على الصفحة بمفتاح الصفحة (pages_manage_posts) ─────────
+// ───────── فيسبوك: النشر على صفحة أو أكثر بمفتاح كل صفحة (pages_manage_posts) ─────────
 // نص فقط → /feed، صورة → /photos، فيديو → /videos. فيسبوك يسحب الملف من الرابط المؤقت الموقّع.
-async function facebook(p: ScheduledPost, origin: string): Promise<PublishResult> {
-  const pageId = (await getSetting('FB_PAGE_ID'))!, token = (await getSetting('FB_PAGE_TOKEN'))!;
+// نتيجة كل صفحة تُحفظ في pages، فإعادة المحاولة لا تكرر النشر على صفحة نجحت.
+async function facebookPage(pageId: string, token: string, p: ScheduledPost, origin: string): Promise<{ ok: boolean; url?: string; error?: string; fatal?: boolean }> {
   const base = `https://graph.facebook.com/${GRAPH_V()}`;
   const post = (path: string, params: Record<string, string>) =>
     fetch(`${base}/${path}`, { method: 'POST', body: new URLSearchParams({ ...params, access_token: token }) }).then(r => r.json());
@@ -118,9 +119,30 @@ async function facebook(p: ScheduledPost, origin: string): Promise<PublishResult
   const postId: string | undefined = res.post_id || res.id;
   return { ok: true, url: postId ? `https://www.facebook.com/${postId}` : undefined };
 }
+
+async function facebook(p: ScheduledPost, origin: string, prev?: PublishResult): Promise<PublishResult> {
+  const main = (await getSetting('FB_PAGE_ID'))!;
+  const ids = p.fbPages?.length ? p.fbPages : [main];
+  const names = Object.fromEntries((await listPages()).pages.map(x => [x.id, x.name]));
+  const pages: NonNullable<PublishResult['pages']> = { ...(prev?.pages || {}) };
+  let allFatal = true;
+  for (const id of ids) {
+    if (pages[id]?.ok) continue;
+    const token = await pageToken(id);
+    const r = token ? await facebookPage(id, token, p, origin) : { ok: false, error: 'لا يوجد مفتاح لهذه الصفحة. أعد حفظ توكن المستخدم في الإعدادات', fatal: true };
+    pages[id] = { ok: r.ok, url: r.url, error: r.error };
+    if (!r.ok && !r.fatal) allFatal = false;
+  }
+  const failed = ids.filter(id => !pages[id]?.ok);
+  const firstUrl = pages[ids.includes(main) ? main : ids[0]]?.url || ids.map(id => pages[id]?.url).find(Boolean);
+  if (!failed.length) return { ok: true, url: firstUrl, pages };
+  const error = (ids.length > 1 ? `فشل على ${failed.length} من ${ids.length} صفحات: ` : '') +
+    failed.slice(0, 5).map(id => (ids.length > 1 ? `${names[id] || id}: ` : '') + pages[id]?.error).join(' · ') + (failed.length > 5 ? ' …' : '');
+  return { ok: false, error, url: firstUrl, pages, fatal: allFatal };
+}
 const fbError = (e: { message?: string; code?: number }) =>
-  e.code === 190 ? 'مفتاح صفحة فيسبوك منتهي أو غير صحيح. ولّد مفتاحاً جديداً وضعه في الإعدادات' :
-  e.code === 200 || e.code === 10 ? 'مفتاح الصفحة لا يملك صلاحية النشر (pages_manage_posts)' : e.message || 'خطأ من فيسبوك';
+  e.code === 190 ? 'مفتاح الصفحة منتهٍ أو غير صحيح. أعد حفظ توكن المستخدم الممدّد في الإعدادات' :
+  e.code === 200 || e.code === 10 ? 'المفتاح لا يملك صلاحية النشر على الصفحة (pages_manage_posts)' : e.message || 'خطأ من فيسبوك';
 
 // ───────── إنستغرام: Graph API (Content Publishing) ─────────
 export async function igTarget(): Promise<{ base: string; token: string; id: string }> {
@@ -128,7 +150,7 @@ export async function igTarget(): Promise<{ base: string; token: string; id: str
   const igToken = await getSetting('IG_ACCESS_TOKEN');
   let id = await getSetting('IG_USER_ID');
   if (igToken) return { base: `https://graph.instagram.com/${v}`, token: igToken, id: id || 'me' };
-  const token = (await getSetting('FB_PAGE_TOKEN'))!, base = `https://graph.facebook.com/${v}`;
+  const token = (await pageToken())!, base = `https://graph.facebook.com/${v}`;
   if (!id) {
     const pageId = await getSetting('FB_PAGE_ID');
     if (!pageId) throw new Error('أضف رقم صفحة فيسبوك من الإعدادات');

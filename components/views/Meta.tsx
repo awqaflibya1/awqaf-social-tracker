@@ -4,7 +4,7 @@ import { Icon } from '../Icon';
 import { AdminLogin, ADMIN_SKEY } from '../Admin';
 import { Empty } from '../ui';
 import { dateTime, fmt, TYPE } from '@/lib/format';
-import type { MetaComment, MetaPlatform, MetaPost, MetaStatus, MetaThread } from '@/lib/types';
+import type { FbPage, MetaComment, MetaPlatform, MetaPost, MetaStatus, MetaThread } from '@/lib/types';
 
 // فيسبوك وإنستغرام داخل «المنصات»: المنشورات بإعجاباتها وتعليقاتها ومشاهداتها، وعرض التعليقات والرد عليها.
 // القراءة بمفتاح اللوحة، والرد بمفتاح الأدمن (باسم الصفحة أو الحساب).
@@ -41,32 +41,49 @@ export function Meta({ platform }: { platform: MetaPlatform }) {
   const [admin, setAdmin] = useState<string | null>(null);
   const [askAdmin, setAskAdmin] = useState(false);
   const [adminErr, setAdminErr] = useState('');
+  // فيسبوك: كل الصفحات التي يديرها الحساب، والافتراضي الرئيسية.
+  const [pages, setPages] = useState<FbPage[]>([]);
+  const [fbSel, setFbSel] = useState('');
   useEffect(() => { setAdmin(sessionStorage.getItem(ADMIN_SKEY)); }, []);
+  useEffect(() => {
+    if (platform !== 'facebook') return;
+    get<{ pages: FbPage[]; main: string | null }>({ platform, view: 'pages' })
+      .then(j => { setPages(j.pages); setFbSel(s => s || j.main || ''); }).catch(() => {});
+  }, [platform]);
+  const fbPage = platform === 'facebook' && fbSel ? fbSel : undefined;
 
   const more = useCallback(async (page?: string) => {
     setBusy(true); setErr('');
     try {
-      const j = await get<{ posts: MetaPost[]; next: string | null; status: MetaStatus }>({ platform, view: 'posts', page });
+      const j = await get<{ posts: MetaPost[]; next: string | null; status: MetaStatus }>({ platform, view: 'posts', page, fbPage });
       setPosts(v => ({ items: [...(page && v ? v.items : []), ...j.posts], next: j.next }));
       setSt(j.status);
     } catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
-  }, [platform]);
+  }, [platform, fbPage]);
   useEffect(() => { setPosts(null); setOpen(null); setTab('posts'); more(); }, [more]);
 
   const sendReply = async (parentId: string, text: string): Promise<MetaComment | null> => {
     if (!admin) { setAskAdmin(true); setAdminErr(''); return null; }
-    try { return (await post<{ comment: MetaComment }>(admin, { platform, action: 'reply', parentId, text })).comment; }
+    try { return (await post<{ comment: MetaComment }>(admin, { platform, action: 'reply', parentId, text, fbPage })).comment; }
     catch (e) {
       if ((e as { admin?: boolean }).admin) { setAdmin(null); setAskAdmin(true); setAdminErr('مفتاح الأدمن غير صحيح'); return null; }
       throw e;
     }
   };
-  const ctx: Ctx = { platform, who: n.who, sendReply };
+  const ctx: Ctx = { platform, fbPage, who: n.who, sendReply };
 
   return (
     <div className={`yt metasec ${n.cls}`}>
       <h3 className="yt-head"><span className={`bubble ${n.cls}`}><Icon name={platform} /></span>{n.items}</h3>
+      {platform === 'facebook' && pages.length > 1 && (
+        <div className="meta-page"><Icon name="facebook" /><b>الصفحة:</b>
+          <select value={fbSel} onChange={e => setFbSel(e.target.value)}>
+            {pages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <small className="hint">{pages.length} صفحة</small>
+        </div>
+      )}
       {st && !st.configured && <div className="yt-conn"><Icon name="lock" /><span>{st.error || 'أضف مفتاح فيسبوك من قسم الإعدادات'}</span></div>}
       {st?.configured && (
         <div className="yt-conn ok"><Icon name="check" /><span>متصل {platform === 'instagram' && st.username ? `بالحساب @${st.username}` : st.name ? `بالصفحة «${st.name}»` : ''}. الرد على التعليقات للأدمن فقط، ويُنشر باسم {n.who}.</span></div>
@@ -135,7 +152,7 @@ function PostItem({ p, onOpen }: { p: MetaPost; onOpen?: () => void }) {
   );
 }
 
-type Ctx = { platform: MetaPlatform; who: string; sendReply: (parentId: string, text: string) => Promise<MetaComment | null> };
+type Ctx = { platform: MetaPlatform; fbPage?: string; who: string; sendReply: (parentId: string, text: string) => Promise<MetaComment | null> };
 
 function Comments({ ctx, post, posts, onOpenPost }: { ctx: Ctx; post?: string; posts?: MetaPost[]; onOpenPost?: (p: MetaPost) => void }) {
   const [data, setData] = useState<Page<MetaThread> & { titles?: Record<string, string> } | null>(null);
@@ -145,11 +162,11 @@ function Comments({ ctx, post, posts, onOpenPost }: { ctx: Ctx; post?: string; p
   const load = useCallback(async (page?: string) => {
     setBusy(true); setErr('');
     try {
-      const j = await get<{ threads: MetaThread[]; next: string | null; posts?: Record<string, string> }>({ platform: ctx.platform, view: 'comments', post, page });
+      const j = await get<{ threads: MetaThread[]; next: string | null; posts?: Record<string, string> }>({ platform: ctx.platform, view: 'comments', post, page, fbPage: ctx.fbPage });
       setData(d => ({ items: [...(page && d ? d.items : []), ...j.threads], next: j.next, titles: j.posts || d?.titles }));
     } catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
-  }, [ctx.platform, post]);
+  }, [ctx.platform, ctx.fbPage, post]);
   useEffect(() => { setData(null); load(); }, [load]);
   const update = (t: MetaThread) => setData(d => d && ({ ...d, items: d.items.map(x => x.id === t.id ? t : x) }));
   const items = (data?.items || []).filter(t => !onlyOpen || !t.answered);
@@ -196,7 +213,7 @@ function Thread({ t, ctx, onChange, on }: { t: MetaThread; ctx: Ctx; onChange: (
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const loadAll = async () => {
-    try { const j = await get<{ replies: MetaComment[] }>({ platform: ctx.platform, view: 'replies', parent: t.id }); onChange({ ...t, replies: j.replies, answered: j.replies.some(r => r.mine) }); }
+    try { const j = await get<{ replies: MetaComment[] }>({ platform: ctx.platform, view: 'replies', parent: t.id, fbPage: ctx.fbPage }); onChange({ ...t, replies: j.replies, answered: j.replies.some(r => r.mine) }); }
     catch (e) { setErr((e as Error).message); }
   };
   const send = async () => {

@@ -54,7 +54,7 @@ export async function listPosts(): Promise<ScheduledPost[]> {
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-export async function addPost(p: Pick<ScheduledPost, 'text' | 'title' | 'platforms' | 'at' | 'media'>): Promise<ScheduledPost> {
+export async function addPost(p: Pick<ScheduledPost, 'text' | 'title' | 'platforms' | 'at' | 'media' | 'fbPages'>): Promise<ScheduledPost> {
   const post: ScheduledPost = { id: newId(), createdAt: new Date().toISOString(), status: 'scheduled', results: {}, ...p };
   await mutate(d => { d.posts.push(post); return true; });
   return post;
@@ -107,7 +107,7 @@ export async function runDue(origin: string): Promise<{ due: number; sent: strin
     for (const k of p.platforms) {
       const prev = p.results[k];
       if (prev?.ok || (prev?.tries || 0) >= MAX_TRIES) continue;
-      const r = await publish(k as SchedPlatform, p, origin, prev?.pending).catch((e): PublishResult => ({ ok: false, error: String((e as Error)?.message || e) }));
+      const r = await publish(k as SchedPlatform, p, origin, prev?.pending, prev).catch((e): PublishResult => ({ ok: false, error: String((e as Error)?.message || e) }));
       p.results[k] = { ...r, at: new Date().toISOString(), tries: r.fatal ? MAX_TRIES : r.pending ? (prev?.tries || 0) : (prev?.tries || 0) + (r.ok ? 0 : 1) };
     }
   }

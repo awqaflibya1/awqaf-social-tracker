@@ -1,7 +1,9 @@
 // فيسبوك وإنستغرام (Meta Graph API): قائمة المنشورات بإحصاءاتها، التعليقات، والرد عليها باسم الصفحة/الحساب.
-// يستعمل نفس مفاتيح الإعدادات التي يستعملها الجمع اليومي: FB_PAGE_ID و FB_PAGE_TOKEN
+// يستعمل نفس مفاتيح الإعدادات التي يستعملها الجمع اليومي: FB_PAGE_ID و FB_PAGE_TOKEN،
+// وأي صفحة أخرى يديرها الحساب عبر fbPage (مفاتيحها من توكن المستخدم، انظر lib/fbpages.ts)
 // (وإنستغرام يُكتشف تلقائياً من الصفحة، أو IG_ACCESS_TOKEN / IG_USER_ID إن وُجدا).
 import { getSetting } from './settings';
+import { mainPageId, pageToken } from './fbpages';
 import type { MetaComment, MetaPlatform, MetaPost, MetaStatus, MetaThread } from './types';
 
 export class MetaError extends Error { constructor(msg: string, public status = 502) { super(msg); } }
@@ -36,18 +38,23 @@ async function call(ctx: { base: string; token: string }, path: string, params: 
 }
 
 // تخزين مؤقت لمعرّف الصفحة/الحساب واسمه، حتى لا نسأل عنه مع كل طلب.
-const cache: Record<'fb' | 'ig', { key: string; ctx: Ctx; at: number } | null> = { fb: null, ig: null };
-const cached = (k: 'fb' | 'ig', key: string) => { const x = cache[k]; return x && x.key === key && Date.now() - x.at < 10 * 60_000 ? x.ctx : null; };
+const cache: Record<'ig', { key: string; ctx: Ctx; at: number } | null> = { ig: null };
+const cached = (k: 'ig', key: string) => { const x = cache[k]; return x && x.key === key && Date.now() - x.at < 10 * 60_000 ? x.ctx : null; };
 
-async function fbCtx(): Promise<Ctx> {
-  const id = await getSetting('FB_PAGE_ID'), token = await getSetting('FB_PAGE_TOKEN');
-  if (!id || !token) throw new MetaError('أضف رقم صفحة فيسبوك ومفتاحها من قسم الإعدادات', 409);
+// صفحة فيسبوك: fbPage إن طُلبت (من صفحات الحساب)، وإلا الرئيسية.
+const fbCache = new Map<string, { ctx: Ctx; at: number }>();
+async function fbCtx(fbPage?: string): Promise<Ctx> {
+  if (fbPage && !/^\d+$/.test(fbPage)) throw new MetaError('رقم الصفحة غير صحيح', 400);
+  const id = fbPage || await mainPageId();
+  if (!id) throw new MetaError('أضف رقم صفحة فيسبوك من قسم الإعدادات', 409);
+  const token = await pageToken(id);
+  if (!token) throw new MetaError(fbPage ? 'لا يوجد مفتاح لهذه الصفحة. أعد حفظ توكن المستخدم الممدّد في الإعدادات' : 'أضف مفتاح صفحة فيسبوك أو توكن المستخدم الممدّد من قسم الإعدادات', 409);
   const key = `${id}|${token.slice(-12)}`;
-  const hit = cached('fb', key); if (hit) return hit;
+  const hit = fbCache.get(key); if (hit && Date.now() - hit.at < 10 * 60_000) return hit.ctx;
   const base = `https://graph.facebook.com/${V()}`;
   const pg = await call({ base, token }, id, { fields: 'id,name' });
   const fb = { base, token, id: pg.id, name: pg.name || '' };
-  cache.fb = { key, ctx: fb, at: Date.now() };
+  fbCache.set(key, { ctx: fb, at: Date.now() });
   return fb;
 }
 
@@ -56,9 +63,9 @@ async function igCtx(): Promise<Ctx> {
   let id = await getSetting('IG_USER_ID'), base: string, token: string;
   if (igToken) { base = `https://graph.instagram.com/${V()}`; token = igToken; id = id || 'me'; }
   else {
-    const pageToken = await getSetting('FB_PAGE_TOKEN'), pageId = await getSetting('FB_PAGE_ID');
-    if (!pageToken) throw new MetaError('أضف مفتاح فيسبوك (المربوط بإنستغرام) من قسم الإعدادات', 409);
-    base = `https://graph.facebook.com/${V()}`; token = pageToken;
+    const mainToken = await pageToken();
+    if (!mainToken) throw new MetaError('أضف مفتاح فيسبوك (المربوط بإنستغرام) من قسم الإعدادات', 409);
+    base = `https://graph.facebook.com/${V()}`; token = mainToken;
   }
   const key = `${id || ''}|${token.slice(-12)}|ig`;
   const hit = cached('ig', key); if (hit) return hit;
@@ -75,10 +82,10 @@ async function igCtx(): Promise<Ctx> {
   return ig;
 }
 
-const ctxOf = (p: MetaPlatform) => p === 'facebook' ? fbCtx() : igCtx();
+const ctxOf = (p: MetaPlatform, fbPage?: string) => p === 'facebook' ? fbCtx(fbPage) : igCtx();
 
-export async function status(p: MetaPlatform): Promise<MetaStatus> {
-  try { const c = await ctxOf(p); return { configured: true, name: c.name, username: c.username || null, error: null }; }
+export async function status(p: MetaPlatform, fbPage?: string): Promise<MetaStatus> {
+  try { const c = await ctxOf(p, fbPage); return { configured: true, name: c.name, username: c.username || null, error: null }; }
   catch (e) { return { configured: false, name: null, username: null, error: (e as Error).message }; }
 }
 
@@ -90,7 +97,8 @@ async function fbInsights(c: Ctx, id: string): Promise<{ views: number | null; r
   for (const [v, r] of sets) {
     try {
       const j = await call(c, `${id}/insights`, { metric: `${v},${r}` });
-      const get = (n: string) => { const x = (j.data || []).find((d: any) => d.name === n); const val = x?.values?.[0]?.value; return typeof val === 'number' ? val : null; };
+      // قد يرجع المقياس بأكثر من فترة (lifetime و day)؛ نعتمد lifetime.
+      const get = (n: string) => { const rows = (j.data || []).filter((d: any) => d.name === n); const x = rows.find((d: any) => d.period === 'lifetime') || rows[0]; const val = x?.values?.[0]?.value; return typeof val === 'number' ? val : null; };
       const out = { views: get(v), reach: get(r) };
       if (out.views != null || out.reach != null) return out;
     } catch { /* نجرب المجموعة التالية */ }
@@ -98,8 +106,8 @@ async function fbInsights(c: Ctx, id: string): Promise<{ views: number | null; r
   return { views: null, reach: null };
 }
 
-async function fbPosts(after?: string): Promise<{ posts: MetaPost[]; next: string | null }> {
-  const c = await fbCtx();
+async function fbPosts(after?: string, fbPage?: string): Promise<{ posts: MetaPost[]; next: string | null }> {
+  const c = await fbCtx(fbPage);
   const fields = 'id,created_time,message,permalink_url,status_type,full_picture,reactions.summary(true).limit(0),comments.summary(true).limit(0),shares';
   const j = await call(c, `${c.id}/posts`, { fields, limit: '20', after });
   const posts: MetaPost[] = await Promise.all((j.data || []).map(async (p: any) => {
@@ -142,7 +150,7 @@ async function igPosts(after?: string): Promise<{ posts: MetaPost[]; next: strin
   return { posts, next: j.paging?.cursors?.after && j.paging?.next ? j.paging.cursors.after : null };
 }
 
-export const listPosts = (p: MetaPlatform, after?: string) => p === 'facebook' ? fbPosts(after) : igPosts(after);
+export const listPosts = (p: MetaPlatform, after?: string, fbPage?: string) => p === 'facebook' ? fbPosts(after, fbPage) : igPosts(after);
 
 /* ---------- التعليقات ---------- */
 
@@ -168,8 +176,8 @@ function igThread(c: Ctx, postId: string, x: any): MetaThread {
 }
 
 // تعليقات منشور واحد (الأحدث أولاً، 20 في الصفحة)، أو أحدث التعليقات على آخر 10 منشورات (بدون post).
-export async function listComments(p: MetaPlatform, post?: string, after?: string): Promise<{ threads: MetaThread[]; next: string | null; posts?: Record<string, string> }> {
-  const c = await ctxOf(p);
+export async function listComments(p: MetaPlatform, post?: string, after?: string, fbPage?: string): Promise<{ threads: MetaThread[]; next: string | null; posts?: Record<string, string> }> {
+  const c = await ctxOf(p, fbPage);
   if (p === 'facebook') {
     const nested = `${FB_C},comments.limit(25){${FB_C}}`;
     if (post) {
@@ -200,8 +208,8 @@ function latest(items: any[], comments: (x: any) => any[], thread: (postId: stri
   return { threads, next: null, posts };
 }
 
-export async function listReplies(p: MetaPlatform, parent: string): Promise<MetaComment[]> {
-  const c = await ctxOf(p);
+export async function listReplies(p: MetaPlatform, parent: string, fbPage?: string): Promise<MetaComment[]> {
+  const c = await ctxOf(p, fbPage);
   if (p === 'facebook') {
     const j = await call(c, `${parent}/comments`, { fields: FB_C, limit: '100', order: 'chronological' });
     return (j.data || []).map(fbComment(c)).sort(byTime);
@@ -211,11 +219,11 @@ export async function listReplies(p: MetaPlatform, parent: string): Promise<Meta
 }
 
 // الرد باسم الصفحة (pages_manage_engagement) أو حساب إنستغرام (instagram_manage_comments).
-export async function reply(p: MetaPlatform, parent: string, text: string): Promise<MetaComment> {
+export async function reply(p: MetaPlatform, parent: string, text: string, fbPage?: string): Promise<MetaComment> {
   const body = text.trim();
   if (!parent || !body) throw new MetaError('اكتب نص الرد', 400);
   if (body.length > (p === 'instagram' ? 2200 : 8000)) throw new MetaError('الرد أطول من الحد المسموح', 400);
-  const c = await ctxOf(p);
+  const c = await ctxOf(p, fbPage);
   const j = await call(c, p === 'facebook' ? `${parent}/comments` : `${parent}/replies`, { message: body }, 'POST');
   return { id: j.id, author: p === 'instagram' ? c.username || c.name : c.name, text: body, likes: 0, publishedAt: new Date().toISOString(), mine: true };
 }

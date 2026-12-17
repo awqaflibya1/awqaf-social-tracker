@@ -90,7 +90,13 @@ export function Settings({ brand, onBrand }: { brand: BrandInfo; onBrand: (b: Br
   const send = async (k: string, v: string | null, done: string) => {
     if (!admin) return;
     setBusy(k);
-    try { setData(await call(admin, 'POST', { values: { [k]: v } })); setValues(x => ({ ...x, [k]: '' })); setMsg({ [k]: done }); }
+    try {
+      const d: SettingsResponse = await call(admin, 'POST', { values: { [k]: v } });
+      setData(d); setValues(x => ({ ...x, [k]: '' }));
+      // توكن مستخدم فيسبوك: نعرض نتيجة جلب مفاتيح الصفحات.
+      const pg = d.pages;
+      setMsg({ [k]: pg ? ('error' in pg ? `تم الحفظ، لكن تعذّر جلب الصفحات: ${pg.error}` : `تم الحفظ وجلب مفاتيح دائمة لـ ${pg.count} صفحة. صارت متاحة في الجدولة والتعليقات.`) : done });
+    }
     catch (e) { alert((e as Error).message); }
     finally { setBusy(null); }
   };
