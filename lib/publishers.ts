@@ -1,11 +1,12 @@
 // النشر الفعلي على كل منصة. كل دالة ترجع { ok, url?, error?, pending? }.
 // pending: معرّف عملية لم تكتمل بعد (مثل معالجة فيديو إنستغرام)، تُستكمل في الدورة التالية.
-import { get } from '@vercel/blob';
+import { get, head } from '@vercel/blob';
 import { createHmac, randomBytes } from 'node:crypto';
 import { getSetting } from './settings';
 import { listPages, pageToken } from './fbpages';
 import { linkedInstagram } from './instagram-link';
-import { uploadVideo, YtError } from './youtube';
+import { directMediaUrl } from './media-link';
+import { startUpload, uploadChunks, YtError } from './youtube';
 import type { PublishResult, SchedPlatform, ScheduledPost } from './types';
 
 const GRAPH_V = () => process.env.FB_GRAPH_VERSION || 'v23.0';
@@ -30,7 +31,7 @@ export async function publish(k: SchedPlatform, p: ScheduledPost, origin: string
   if (k === 'telegram') return telegram(p);
   if (k === 'facebook') return facebook(p, origin, prev);
   if (k === 'instagram') return instagram(p, origin, pending);
-  if (k === 'youtube') return youtube(p);
+  if (k === 'youtube') return youtube(p, pending);
   return x(p);
 }
 
@@ -44,7 +45,10 @@ async function mediaBlob(p: ScheduledPost): Promise<Blob> {
 export function signMedia(id: string, exp: number) {
   return createHmac('sha256', process.env.SETTINGS_SECRET || process.env.ADMIN_KEY || '').update(`${id}.${exp}`).digest('base64url');
 }
-const mediaUrl = (origin: string, p: ScheduledPost) => {
+// الأفضل رابط Blob مباشر (بلا حدّ حجم من جهتنا)، وإلا فرابط اللوحة الموقّع الذي يمرّر الملف.
+const mediaUrl = async (origin: string, p: ScheduledPost) => {
+  const direct = await directMediaUrl(p.media!.pathname);
+  if (direct) return direct;
   const exp = Date.now() + 6 * 3600_000;
   return `${origin}/api/schedule/media/${p.id}?exp=${exp}&sig=${signMedia(p.id, exp)}`;
 };
@@ -108,11 +112,11 @@ async function facebookPage(pageId: string, token: string, p: ScheduledPost, ori
   let res: any;
   if (p.media?.kind === 'video' && p.fbReel) return facebookReel(p, origin, pageId, token, base);
   if (p.media?.kind === 'video') {
-    const params: Record<string, string> = { file_url: mediaUrl(origin, p), description: text };
+    const params: Record<string, string> = { file_url: await mediaUrl(origin, p), description: text };
     if (p.title?.trim()) params.title = p.title.trim();
     res = await post(`${pageId}/videos`, params);
   } else if (p.media) {
-    res = await post(`${pageId}/photos`, { url: mediaUrl(origin, p), caption: text });
+    res = await post(`${pageId}/photos`, { url: await mediaUrl(origin, p), caption: text });
   } else {
     if (!text) return { ok: false, error: 'لا يوجد نص ولا ملف', fatal: true };
     res = await post(`${pageId}/feed`, { message: text });
@@ -130,7 +134,7 @@ async function facebookReel(p: ScheduledPost, origin: string, pageId: string, to
   const start = await call({ upload_phase: 'start' });
   if (start.error || !start.video_id) return { ok: false, error: fbError(start.error || {}), fatal: start.error?.code === 200 || start.error?.code === 190 };
   const up = await fetch(`https://rupload.facebook.com/video-upload/${GRAPH_V()}/${start.video_id}`, {
-    method: 'POST', headers: { authorization: `OAuth ${token}`, file_url: mediaUrl(origin, p) },
+    method: 'POST', headers: { authorization: `OAuth ${token}`, file_url: await mediaUrl(origin, p) },
   }).then(r => r.json()).catch(() => ({ error: { message: 'تعذّر رفع الملف إلى فيسبوك' } }));
   if (up.error || up.success === false) return { ok: false, error: fbError(up.error || { message: up.debug_info?.message }) };
   const fin = await call({ upload_phase: 'finish', video_id: start.video_id, video_state: 'PUBLISHED', description: p.text.trim() });
@@ -187,8 +191,8 @@ async function instagram(p: ScheduledPost, origin: string, pending?: string): Pr
   let container = pending;
   if (!container) {
     const params: Record<string, string> = { caption: p.text.slice(0, 2200) };
-    if (p.media.kind === 'video') { params.media_type = 'REELS'; params.video_url = mediaUrl(origin, p); }
-    else params.image_url = mediaUrl(origin, p);
+    if (p.media.kind === 'video') { params.media_type = 'REELS'; params.video_url = await mediaUrl(origin, p); }
+    else params.image_url = await mediaUrl(origin, p);
     const c = await post(`${id}/media`, params);
     if (c.error) return { ok: false, error: c.error.message };
     container = c.id as string;
@@ -246,15 +250,36 @@ async function x(p: ScheduledPost): Promise<PublishResult> {
 }
 
 // ───────── يوتيوب: رفع الفيديو بحساب القناة المربوط (OAuth من قسم يوتيوب) ─────────
-async function youtube(p: ScheduledPost): Promise<PublishResult> {
+async function youtube(p: ScheduledPost, pending?: string): Promise<PublishResult> {
   if (p.media?.kind !== 'video') return { ok: false, error: 'يوتيوب يحتاج فيديو مرفقاً', fatal: true };
   if (!p.title?.trim()) return { ok: false, error: 'عنوان الفيديو مطلوب ليوتيوب', fatal: true };
-  const r = await get(p.media.pathname, { access: 'private', useCache: false });
-  if (!r || r.statusCode !== 200) return { ok: false, error: 'الملف المرفق لم يعد موجوداً', fatal: true };
+  const m = p.media;
+  const deadline = Date.now() + 200_000; // نترك وقتاً لباقي المنصات ولحفظ النتيجة ضمن 300 ثانية
+  const direct = await directMediaUrl(m.pathname);
+  const read = async (start: number, end: number) => {
+    const headers = { range: `bytes=${start}-${end}` };
+    if (direct) {
+      const r = await fetch(direct, { headers });
+      if (r.status === 206 || (r.status === 200 && start === 0)) return r.arrayBuffer();
+    }
+    const r = await get(m.pathname, { access: 'private', useCache: false, headers });
+    if (!r || !r.stream) throw new Error('الملف المرفق لم يعد موجوداً');
+    return new Response(r.stream).arrayBuffer();
+  };
   try {
-    const v = await uploadVideo({ title: p.title.trim(), description: p.text, contentType: p.media.contentType, size: r.blob.size ?? p.media.size, body: r.stream });
-    return { ok: true, url: v.url };
+    let loc = pending?.startsWith('yt:') ? pending.slice(3) : '';
+    if (!loc) {
+      const h = await head(m.pathname).catch(() => null);
+      if (!h) return { ok: false, error: 'الملف المرفق لم يعد موجوداً', fatal: true };
+      loc = await startUpload({ title: p.title.trim(), description: p.text, contentType: m.contentType, size: h.size });
+      m.size = h.size;
+    }
+    const r = await uploadChunks(loc, m.size, read, deadline);
+    if ('id' in r) return { ok: true, url: r.url };
+    const pct = Math.floor((r.offset / m.size) * 100);
+    return { ok: false, pending: `yt:${loc}`, error: `جارٍ الرفع على يوتيوب (${pct}%)، يكمل تلقائياً` };
   } catch (e) {
-    return { ok: false, error: (e as Error).message, fatal: e instanceof YtError && e.status === 409 };
+    const st = e instanceof YtError ? e.status : 0;
+    return { ok: false, error: (e as Error).message, fatal: st === 409 };
   }
 }

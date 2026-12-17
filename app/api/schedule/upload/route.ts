@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 
 // رفع الصور والفيديو مباشرة من المتصفح إلى Blob الخاص (بدون المرور بالخادم، فلا حدّ 4.5 ميغابايت).
 // هذا المسار يصدر فقط إذناً مؤقتاً للرفع، وبشرط مفتاح الأدمن (يُرسل في clientPayload).
-const MAX = 500 * 1024 * 1024; // 500 ميغابايت (تليجرام وحده حدّه 50، ويُتحقق منه عند الجدولة)
+const MAX = 10 * 1024 ** 3; // 10 غيغابايت = حد فيسبوك للفيديو. حدود المنصات الأصغر (تليجرام 50 ميغابايت) تُفحص عند الجدولة
 const isAdmin = (k: string | null) => {
   const a = process.env.ADMIN_KEY;
   if (!a || !k) return false;
@@ -22,6 +22,7 @@ export async function POST(req: Request) {
         return {
           allowedContentTypes: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime'],
           maximumSizeInBytes: MAX, addRandomSuffix: true, ttlDays: 60,
+          validUntil: Date.now() + 12 * 3600_000, // رفع ملف كبير على اتصال بطيء قد يتجاوز الساعة الافتراضية
         };
       },
     });
