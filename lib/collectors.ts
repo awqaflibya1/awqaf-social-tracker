@@ -75,12 +75,23 @@ export async function collectFacebook(): Promise<AccountResult> {
   const page = await (await fetch(`${base}/${id}?fields=name,followers_count,fan_count&access_token=${token}`)).json();
   if (page.error) return { error: page.error.message };
   const fields = 'id,created_time,message,permalink_url,status_type,reactions.summary(true).limit(0),comments.summary(true).limit(0),shares';
-  const res = await (await fetch(`${base}/${id}/posts?fields=${encodeURIComponent(fields)}&limit=50&access_token=${token}`)).json();
+  // المشاهدات والوصول من إحصاءات المنشور (صلاحية read_insights). post_media_view بديل post_impressions الملغى.
+  // إن رفضها فيسبوك (صلاحية ناقصة) نعيد الطلب بدونها ونكتفي بالتفاعل.
+  const insights = 'insights.metric(post_media_view,post_total_media_view_unique)';
+  const list = (f: string) => fetch(`${base}/${id}/posts?fields=${encodeURIComponent(f)}&limit=50&access_token=${token}`).then(r => r.json());
+  let res = await list(`${fields},${insights}`);
+  if (res.error) res = await list(fields);
+  if (res.error) return { error: res.error.message };
   const posts: Post[] = (res.data || []).map((p: any) => {
     const reactions = p.reactions?.summary?.total_count || 0, comments = p.comments?.summary?.total_count || 0, shares = p.shares?.count || 0;
     const st = p.status_type || '';
     const type = /video/.test(st) ? 'video' : /photo/.test(st) ? 'photo' : /link|shared/.test(st) ? 'link' : 'text';
-    return { id: p.id, url: p.permalink_url, date: p.created_time, views: null, engagement: reactions + comments + shares, reactions, comments, shares, type, text: (p.message || '').slice(0, 200) };
+    const metric = (name: string): number | undefined => {
+      const v = (p.insights?.data || []).find((r: any) => r.name === name)?.values?.[0]?.value;
+      return typeof v === 'number' ? v : undefined;
+    };
+    const views = metric('post_media_view') ?? null, reach = metric('post_total_media_view_unique');
+    return { id: p.id, url: p.permalink_url, date: p.created_time, views, reach, engagement: reactions + comments + shares, reactions, comments, shares, type, text: (p.message || '').slice(0, 200) };
   });
   return { followers: page.followers_count ?? page.fan_count ?? null, posts };
 }

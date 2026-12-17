@@ -29,7 +29,7 @@ export interface SettingsResponse { storage: boolean; secret: boolean; canSave: 
 export interface ChangeEntry { sha: string; author: string; date: string; subject: string; }
 
 // جدولة المنشورات
-export type SchedPlatform = 'telegram' | 'instagram' | 'x' | 'youtube';
+export type SchedPlatform = 'telegram' | 'facebook' | 'instagram' | 'x' | 'youtube';
 export interface SchedMedia { pathname: string; kind: 'photo' | 'video'; contentType: string; name: string; size: number; }
 export interface PublishResult { ok: boolean; error?: string; url?: string; pending?: string; at?: string; tries?: number; fatal?: boolean; }
 export interface ScheduledPost {
@@ -45,3 +45,9 @@ export interface YtVideo { id: string; title: string; publishedAt: string | null
 export interface YtComment { id: string; author: string; avatar: string | null; authorChannelId: string | null; text: string; likes: number; publishedAt: string | null; fromChannel: boolean; }
 export interface YtThread { id: string; videoId: string; top: YtComment; replyCount: number; canReply: boolean; replies: YtComment[]; answered: boolean; }
 export interface YtStatus { apiKey: boolean; client: boolean; connected: boolean; channelTitle: string | null; connectedAt: string | null; }
+
+// فيسبوك وإنستغرام: المنشورات والتعليقات
+export type MetaNet = 'facebook' | 'instagram';
+export interface MetaPost { id: string; text: string; date: string | null; url: string | null; thumb: string | null; likes: number | null; comments: number | null; }
+export interface MetaComment { id: string; author: string; avatar: string | null; text: string; likes: number; date: string | null; mine: boolean; }
+export interface MetaThread { id: string; postId: string; top: MetaComment; replies: MetaComment[]; replyCount: number; canReply: boolean; answered: boolean; }

@@ -11,6 +11,7 @@ import type { SchedMedia, SchedPlatform, ScheduledPost, ScheduleResponse } from 
 // النشر الفعلي يتم على الخادم (lib/schedule.ts) في دورة كل بضع دقائق.
 const PL: { k: SchedPlatform; label: string; icon: string; cls: string }[] = [
   { k: 'telegram', label: 'تليجرام', icon: 'telegram', cls: 'tg' },
+  { k: 'facebook', label: 'فيسبوك', icon: 'facebook', cls: 'fb' },
   { k: 'youtube', label: 'يوتيوب', icon: 'youtube', cls: 'yt' },
   { k: 'instagram', label: 'إنستغرام', icon: 'instagram', cls: 'ig' },
   { k: 'x', label: 'X', icon: 'x', cls: 'x' },
@@ -232,7 +233,7 @@ export function Schedule() {
           </ol>
           <button className="btn sec" onClick={async () => { setTg(null); try { setTg(await call(admin, { action: 'check-telegram' })); } catch (e) { setTg({ ok: false, message: (e as Error).message }); } }}><Icon name="shield" />فحص الاتصال</button>
           {tg && (tg.ok ? <div className="ok">{tg.message}</div> : <p className="err">{tg.message}</p>)}
-          <p className="note"><b>إنستغرام:</b> يحتاج مفتاح صفحة فيسبوك المربوطة بالحساب وصلاحية instagram_content_publish، وكل منشور لازم فيه صورة JPG أو فيديو.<br /><b>X:</b> يحتاج اشتراك X API مدفوع ومفاتيحه الأربعة في الإعدادات.<br /><b>يوتيوب:</b> يستخدم ربط القناة من قسم يوتيوب. يحتاج فيديو وعنواناً، والنص يصير الوصف. الحد 100 فيديو يومياً.</p>
+          <p className="note"><b>فيسبوك:</b> يحتاج رقم الصفحة ومفتاحها (Page Access Token) في الإعدادات بصلاحية pages_manage_posts. يقبل نصاً وحده، أو مع صورة أو فيديو.<br /><b>إنستغرام:</b> يحتاج مفتاح صفحة فيسبوك المربوطة بالحساب وصلاحية instagram_content_publish، وكل منشور لازم فيه صورة JPG أو فيديو.<br /><b>X:</b> يحتاج اشتراك X API مدفوع ومفاتيحه الأربعة في الإعدادات.<br /><b>يوتيوب:</b> يستخدم ربط القناة من قسم يوتيوب. يحتاج فيديو وعنواناً، والنص يصير الوصف. الحد 100 فيديو يومياً.</p>
         </div>
       </div>
 
