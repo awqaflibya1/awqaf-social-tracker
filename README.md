@@ -403,6 +403,7 @@ npm run build      # نفس البناء الذي يجريه Vercel
 <!-- CHANGELOG:START -->
 | التاريخ | التحديث | بواسطة | الرمز |
 |---|---|---|---|
+| 2026-12-17 | فيسبوك وإنستغرام: المنشورات والتعليقات والرد، والنشر على فيسبوك (#16) | Malbkshi | [`5baa2ba`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/5baa2ba) |
 | 2026-12-17 | البث المباشر: يوتيوب وفيسبوك معاً من OBS (#15) | Malbkshi | [`4b8bbf0`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/4b8bbf0) |
 | 2026-12-17 | يوتيوب: زر تحميل عبر YouTube Studio وشارة الدقة (#13) | Malbkshi | [`3d99616`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/3d99616) |
 | 2026-12-14 | إضافة صفحتي سياسة الخصوصية وشروط الاستخدام (#12) | Malbkshi | [`f130ebf`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/f130ebf) |
@@ -417,5 +418,4 @@ npm run build      # نفس البناء الذي يجريه Vercel
 | 2026-12-12 | تكبير مربع الدخول وتثبيت اللوحة كتطبيق على الكمبيوتر (PWA) (#3) | Malbkshi | [`0aec80f`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/0aec80f) |
 | 2026-12-11 | لوحة تحكم الهوية للأدمن: تغيير الشعار واسم اللوحة (#2) | Malbkshi | [`0be299b`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/0be299b) |
 | 2026-12-10 | نقل اللوحة إلى Next.js وReact وTypeScript وإضافة إنستغرام (#1) | Malbkshi | [`9a17bf8`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/9a17bf8) |
-| 2026-12-10 | إضافة حساب الهيئة على إنستغرام (awqaf_ly) إلى سجل الحسابات | Claude | [`5e907a0`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/5e907a0) |
 <!-- CHANGELOG:END -->

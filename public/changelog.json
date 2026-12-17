@@ -1,6 +1,12 @@
 {
-  "generatedAt": "2026-12-17T10:52:58.986Z",
+  "generatedAt": "2026-12-17T10:54:48.395Z",
   "entries": [
+    {
+      "sha": "5baa2ba",
+      "author": "Malbkshi",
+      "date": "2026-12-17T11:54:39+01:00",
+      "subject": "فيسبوك وإنستغرام: المنشورات والتعليقات والرد، والنشر على فيسبوك (#16)"
+    },
     {
       "sha": "4b8bbf0",
       "author": "Malbkshi",
@@ -120,12 +126,6 @@
       "author": "Claude",
       "date": "2026-12-10T12:58:36Z",
       "subject": "تحديثات تلقائية: قسم التحديثات في اللوحة، سجل تلقائي، وتوثيق كامل في README"
-    },
-    {
-      "sha": "ced2c9c",
-      "author": "Claude",
-      "date": "2026-12-10T11:59:43Z",
-      "subject": "Initial awqaf social tracker dashboard"
     }
   ]
 }
