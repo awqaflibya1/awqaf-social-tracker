@@ -18,7 +18,7 @@ const PL: { k: SchedPlatform; label: string; icon: string; cls: string }[] = [
   { k: 'x', label: 'X', icon: 'x', cls: 'x' },
 ];
 const STATUS: Record<ScheduledPost['status'], [string, string, string]> = {
-  scheduled: ['مجدول', 'clock', 'blue'], sending: ['جارٍ النشر', 'refresh', 'gold'],
+  draft: ['مسودة من البوت', 'telegram', 'tg'], scheduled: ['مجدول', 'clock', 'blue'], sending: ['جارٍ النشر', 'refresh', 'gold'],
   done: ['نُشر', 'check', ''], partial: ['نُشر جزئياً', 'alert', 'orange'], failed: ['فشل', 'alert', 'red'],
 };
 // ليبيا على UTC+2 طوال السنة (بدون توقيت صيفي).
@@ -60,10 +60,10 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
     if (plats.includes('x') && file?.type.startsWith('video/')) w.push('رفع الفيديو على X غير مدعوم بعد');
     if (plats.includes('youtube') && !file?.type.startsWith('video/')) w.push('يوتيوب يحتاج فيديو مرفقاً');
     if (plats.includes('youtube') && !title.trim()) w.push('اكتب عنوان الفيديو ليوتيوب');
-    if (plats.includes('telegram') && file && file.size > 50 * 1048576) w.push('الملف أكبر من 50 ميغابايت: تليجرام لا يقبله من البوت، ألغِ اختيار تليجرام أو صغّر الفيديو');
+    if (plats.includes('telegram') && file && file.size > 50 * 1048576 && !data.bridge) w.push('الملف أكبر من 50 ميغابايت: تليجرام لا يقبله من البوت، ألغِ اختيار تليجرام أو صغّر الفيديو');
     if (plats.includes('telegram') && file && text.length > 1024) w.push('النص أطول من 1024 حرفاً: سيُنشر في تليجرام كرسالة منفصلة بعد الملف');
     return w;
-  }, [plats, text, title, file]);
+  }, [plats, text, title, file, data.bridge]);
 
   const submit = async (now: boolean) => {
     setErr(''); setMsg('');
@@ -162,6 +162,67 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
   );
 }
 
+// مسودة وصلت من بوت تليجرام: الفيديو محفوظ على خادم البوت، ويُختار هنا النص والمنصات والوقت.
+function DraftItem({ p, admin, data, onDone, act }: { p: ScheduledPost; admin: string; data: ScheduleResponse; onDone: (d: ScheduleResponse) => void; act: (action: string, id: string, ask?: string) => void }) {
+  const [text, setText] = useState(p.text);
+  const [title, setTitle] = useState(p.title || '');
+  const [plats, setPlats] = useState<SchedPlatform[]>([]);
+  const [fbSel, setFbSel] = useState<string[]>(() => data.fbMain ? [data.fbMain] : []);
+  const [fbReel, setFbReel] = useState(false);
+  const [when, setWhen] = useState(() => toLocal(Date.now() + 3600_000));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const toggle = (k: SchedPlatform) => setPlats(x => x.includes(k) ? x.filter(y => y !== k) : [...x, k]);
+  const go = async (now: boolean) => {
+    setErr('');
+    if (!plats.length) return setErr('اختر منصة واحدة على الأقل');
+    if (now && !confirm('نشر هذا الفيديو الآن على المنصات المختارة؟')) return;
+    setBusy(true);
+    try {
+      const r = await fetch('/api/schedule', {
+        method: 'POST', headers: { 'x-admin-key': admin, 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'draft', id: p.id, text, title, platforms: plats, fbPages: plats.includes('facebook') ? fbSel : undefined, fbReel, at: now ? null : fromLocal(when) }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'حدث خطأ');
+      onDone(j);
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card compose">
+      <h3><span className="bubble tg"><Icon name="telegram" /></span>فيديو من البوت{p.from ? ` — ${p.from}` : ''}</h3>
+      <div className="meta">
+        <span className="chip"><Icon name="video" />{p.media?.name}</span>
+        <span className="chip">{size(p.media?.size || 0)}</span>
+        <span className="chip"><Icon name="calendar" />{dateTime(p.createdAt)}</span>
+      </div>
+      {plats.includes('youtube') && <div className="field"><Icon name="youtube" /><input placeholder="عنوان الفيديو على يوتيوب (مطلوب)" maxLength={100} value={title} onChange={e => setTitle(e.target.value)} /></div>}
+      <textarea placeholder="نص المنشور…" value={text} maxLength={4096} rows={3} onChange={e => setText(e.target.value)} />
+      <div className="plats">
+        {PL.filter(x => x.k !== 'x').map(x => (
+          <button key={x.k} type="button" className={`plat-t ${plats.includes(x.k) ? 'on' : ''}`} onClick={() => toggle(x.k)}>
+            <span className={`bubble ${x.cls}`}><Icon name={x.icon} /></span>
+            <span><b>{x.label}</b><small className={data.missing[x.k] ? 'warn' : 'okc'}>{data.missing[x.k] ? 'غير مربوط بعد' : 'جاهز للنشر'}</small></span>
+            <span className="tick"><Icon name="check" /></span>
+          </button>
+        ))}
+      </div>
+      {plats.includes('facebook') && data.fbPages.length > 1 && <PagePick label="صفحات فيسبوك للنشر" pages={data.fbPages} main={data.fbMain} sel={fbSel} setSel={setFbSel} />}
+      {plats.includes('facebook') && <div className="seg">
+        <button type="button" className={fbReel ? 'on' : ''} onClick={() => setFbReel(true)}><Icon name="short" />ريلز</button>
+        <button type="button" className={!fbReel ? 'on' : ''} onClick={() => setFbReel(false)}><Icon name="video" />فيديو عادي</button>
+      </div>}
+      <div className="field"><Icon name="calendar" /><input type="datetime-local" value={when} min={toLocal(Date.now())} onChange={e => setWhen(e.target.value)} dir="ltr" /></div>
+      <div className="row">
+        <button className="btn" disabled={busy} onClick={() => go(false)}><Icon name="clock" />{busy ? 'جارٍ الحفظ…' : 'جدولة'}</button>
+        <button className="btn sec" disabled={busy} onClick={() => go(true)}><Icon name="send" />نشر الآن</button>
+        <button className="btn ghost" disabled={busy} onClick={() => act('delete', p.id, 'حذف هذا الفيديو من المسودات ومن خادم البوت؟')}><Icon name="trash" /></button>
+      </div>
+      {err && <p className="err">{err}</p>}
+    </div>
+  );
+}
+
 function PostItem({ p, act }: { p: ScheduledPost; act: (action: string, id: string, ask?: string) => void }) {
   const [label, icon, cls] = STATUS[p.status];
   return (
@@ -234,7 +295,8 @@ export function Schedule() {
     try { setData(await call(admin, { action, id })); } catch (e) { alert((e as Error).message); }
   };
   const upcoming = data.posts.filter(p => p.status === 'scheduled' || p.status === 'sending').sort((a, b) => a.at.localeCompare(b.at));
-  const past = data.posts.filter(p => !upcoming.includes(p)).sort((a, b) => (b.doneAt || b.at).localeCompare(a.doneAt || a.at));
+  const drafts = data.posts.filter(p => p.status === 'draft').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const past = data.posts.filter(p => !upcoming.includes(p) && p.status !== 'draft').sort((a, b) => (b.doneAt || b.at).localeCompare(a.doneAt || a.at));
 
   return (
     <>
@@ -248,12 +310,19 @@ export function Schedule() {
             <li>أضف البوت إلى قناة الهيئة كمشرف (Admin) بصلاحية «نشر الرسائل».</li>
             <li>الصق المفتاح في الإعدادات ← «مفتاح بوت تليجرام».</li>
           </ol>
+          <p className="note">{data.bridge
+            ? <>خادم البوت مربوط: الملفات حتى 2 جيجا. أي فيديو يُرسل للبوت في المجموعة يظهر هنا كمسودة، أو يُنشر من أزرار البوت مباشرة.{data.group ? ' البوت يرسل للمجموعة نتيجة كل منشور وملخصاً يومياً.' : ' أضف رقم المجموعة في الإعدادات ليرسل لها الإشعارات.'}</>
+            : <>بدون خادم البوت: حد الملفات 50 ميغابايت. لاستقبال فيديوهات حتى 2 جيجا من مجموعة تليجرام شغّل مجلد bot/ على خادم (انظر README «بوت تليجرام»).</>}</p>
           <button className="btn sec" onClick={async () => { setTg(null); try { setTg(await call(admin, { action: 'check-telegram' })); } catch (e) { setTg({ ok: false, message: (e as Error).message }); } }}><Icon name="shield" />فحص الاتصال</button>
           {tg && (tg.ok ? <div className="ok">{tg.message}</div> : <p className="err">{tg.message}</p>)}
           <p className="note"><b>فيسبوك:</b> يحتاج رقم الصفحة ومفتاحها (Page Access Token) في الإعدادات بصلاحية pages_manage_posts. يقبل نصاً وحده، أو مع صورة، أو فيديو (ريلز أو فيديو عادي).<br /><b>إنستغرام:</b> يحتاج مفتاح صفحة فيسبوك المربوطة بالحساب وصلاحية instagram_content_publish، وكل منشور لازم فيه صورة JPG أو فيديو.<br /><b>X:</b> يحتاج اشتراك X API مدفوع ومفاتيحه الأربعة في الإعدادات.<br /><b>يوتيوب:</b> يستخدم ربط القناة من قسم يوتيوب. يحتاج فيديو وعنواناً، والنص يصير الوصف. الحد 100 فيديو يومياً.</p>
         </div>
       </div>
 
+      {drafts.length > 0 && <>
+        <SecTitle icon="telegram">فيديوهات من بوت تليجرام ({fmt(drafts.length)})</SecTitle>
+        <div className="sched-grid">{drafts.map(p => <DraftItem key={p.id} p={p} admin={admin} data={data} onDone={setData} act={act} />)}</div>
+      </>}
       <SecTitle icon="clock">القادمة ({fmt(upcoming.length)})</SecTitle>
       <div className="list">{upcoming.length ? upcoming.map(p => <PostItem key={p.id} p={p} act={act} />) : <Empty>لا توجد منشورات مجدولة.</Empty>}</div>
       <SecTitle icon="check">السجل</SecTitle>

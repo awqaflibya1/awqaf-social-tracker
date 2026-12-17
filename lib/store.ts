@@ -12,6 +12,17 @@ async function readJson(pathname: string): Promise<Snapshot | null> {
   return JSON.parse(await new Response(r.stream).text());
 }
 
+// لقطة يوم واحد (YYYY-MM-DD)، أو null إن لم توجد.
+export async function loadSnapshot(date: string): Promise<Snapshot | null> {
+  return readJson(`snapshots/${date}.json`).catch(() => null);
+}
+
+// أحدث لقطة: اليوم أو أمس بتوقيت ليبيا.
+export async function latestSnapshot(): Promise<Snapshot | null> {
+  const day = (d: number) => new Date(Date.now() - d * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Tripoli' });
+  return (await loadSnapshot(day(0))) || (await loadSnapshot(day(1)));
+}
+
 export async function loadSnapshots(days = 120): Promise<Snapshot[]> {
   const blobs: { pathname: string }[] = [];
   let cursor: string | undefined;

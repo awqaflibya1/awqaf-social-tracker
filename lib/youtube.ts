@@ -222,7 +222,9 @@ export async function status(): Promise<YtStatus> {
 /* ---------- رفع فيديو (من قسم جدولة النشر) ---------- */
 // رفع قابل للاستئناف (resumable): نطلب رابط رفع ثم نرسل الملف دفعة واحدة كـ stream.
 // الصلاحية youtube.force-ssl تكفي للرفع، فلا حاجة لإعادة الربط. الحد الافتراضي 100 رفع يومياً.
-export async function uploadVideo(o: { title: string; description: string; contentType: string; size: number; body: ReadableStream<Uint8Array>; privacy?: string }): Promise<{ id: string; url: string }> {
+// بدء رفع قابل للاستئناف: يرجع رابط جلسة الرفع. الرابط نفسه يكفي للرفع (لا يحتاج المفتاح)،
+// فيُعطى لخادم البوت حين يكون الفيديو الكبير محفوظاً هناك.
+export async function startUpload(o: { title: string; description: string; contentType: string; size: number; privacy?: string }): Promise<string> {
   const t = await accessToken();
   const meta = {
     snippet: { title: o.title.slice(0, 100), description: o.description.slice(0, 5000), categoryId: '22', defaultLanguage: 'ar' },
@@ -235,6 +237,11 @@ export async function uploadVideo(o: { title: string; description: string; conte
   });
   const loc = init.headers.get('location');
   if (!init.ok || !loc) throw new YtError(explain(await init.json().catch(() => ({})), `تعذّر بدء الرفع على يوتيوب (${init.status})`));
+  return loc;
+}
+
+export async function uploadVideo(o: { title: string; description: string; contentType: string; size: number; body: ReadableStream<Uint8Array>; privacy?: string }): Promise<{ id: string; url: string }> {
+  const loc = await startUpload(o);
   const up = await fetch(loc, {
     method: 'PUT', headers: { 'content-type': o.contentType, 'content-length': String(o.size) },
     body: o.body, duplex: 'half',

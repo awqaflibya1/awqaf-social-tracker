@@ -3,6 +3,8 @@
 // الكتابة تستخدم ifMatch (ETag) حتى لا تنشر دورتان نفس المنشور مرتين.
 import { put, get, del, BlobPreconditionFailedError } from '@vercel/blob';
 import { publish } from './publishers';
+import { bridge, notifyGroup } from './bridge';
+import { postSummary } from './botText';
 import type { PublishResult, SchedPlatform, ScheduledPost } from './types';
 
 const PATH = 'schedule/index.json';
@@ -54,30 +56,47 @@ export async function listPosts(): Promise<ScheduledPost[]> {
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-export async function addPost(p: Pick<ScheduledPost, 'text' | 'title' | 'platforms' | 'at' | 'media' | 'fbPages' | 'fbReel'>): Promise<ScheduledPost> {
-  const post: ScheduledPost = { id: newId(), createdAt: new Date().toISOString(), status: 'scheduled', results: {}, ...p };
+export async function addPost(p: Pick<ScheduledPost, 'text' | 'title' | 'platforms' | 'at' | 'media' | 'fbPages' | 'fbReel' | 'from'>, status: 'scheduled' | 'draft' = 'scheduled'): Promise<ScheduledPost> {
+  const post: ScheduledPost = { id: newId(), createdAt: new Date().toISOString(), status, results: {}, ...p };
   await mutate(d => { d.posts.push(post); return true; });
   return post;
 }
 
 export async function removePost(id: string): Promise<boolean> {
-  let media: string | undefined;
+  let media: ScheduledPost['media'];
   const ok = await mutate(d => {
     const p = d.posts.find(x => x.id === id);
     if (!p || p.status === 'sending') return false;
-    media = p.media?.pathname;
+    media = p.media;
     d.posts = d.posts.filter(x => x.id !== id);
     return true;
   });
-  if (ok && media) await del(media).catch(() => {});
+  if (ok && media) {
+    if (media.source === 'bridge') await bridge(`/media/${media.bridgeId}`, undefined, 'DELETE').catch(() => {});
+    else await del(media.pathname).catch(() => {});
+  }
   return !!ok;
+}
+
+// تحويل مسودة (فيديو من بوت تليجرام) إلى منشور مجدول، بالمنصات والوقت والنص المختار.
+export async function promoteDraft(id: string, patch: Pick<ScheduledPost, 'platforms' | 'at'> & Partial<Pick<ScheduledPost, 'text' | 'title' | 'fbPages' | 'fbReel'>>): Promise<ScheduledPost | false> {
+  return mutate(d => {
+    const p = d.posts.find(x => x.id === id);
+    if (!p || p.status !== 'draft') return false;
+    Object.assign(p, patch, { status: 'scheduled', results: {} });
+    return structuredClone(p);
+  });
+}
+
+export async function getPost(id: string): Promise<ScheduledPost | undefined> {
+  return (await read()).data.posts.find(p => p.id === id);
 }
 
 // إعادة المحاولة: المنصات التي فشلت فقط، والآن.
 export async function retryPost(id: string): Promise<boolean> {
   return !!(await mutate(d => {
     const p = d.posts.find(x => x.id === id);
-    if (!p || p.status === 'sending' || p.status === 'scheduled') return false;
+    if (!p || p.status === 'sending' || p.status === 'scheduled' || p.status === 'draft') return false;
     for (const k of p.platforms) if (p.results[k] && !p.results[k]!.ok) p.results[k] = { ...p.results[k]!, ok: false, tries: 0, error: undefined };
     p.status = 'scheduled'; p.at = new Date().toISOString();
     return true;
@@ -113,7 +132,9 @@ export async function runDue(origin: string): Promise<{ due: number; sent: strin
   }
 
   // 3) حفظ النتائج.
+  const finishedNow: ScheduledPost[] = [];
   await mutate(d => {
+    finishedNow.length = 0;
     for (const c of claimed) {
       const p = d.posts.find(x => x.id === c.id);
       if (!p) continue;
@@ -124,6 +145,7 @@ export async function runDue(origin: string): Promise<{ due: number; sent: strin
       if (!finished(p)) { p.status = 'scheduled'; p.at = new Date(Date.now() + 5 * 60_000).toISOString(); continue; }
       p.status = oks === p.platforms.length ? 'done' : oks ? 'partial' : 'failed';
       p.doneAt = new Date().toISOString();
+      finishedNow.push(structuredClone(p));
     }
     // السجل: أحدث KEEP_DONE منشوراً منتهياً فقط.
     const done = d.posts.filter(p => p.doneAt).sort((a, b) => b.doneAt!.localeCompare(a.doneAt!));
@@ -131,5 +153,7 @@ export async function runDue(origin: string): Promise<{ due: number; sent: strin
     d.posts = d.posts.filter(p => !drop.has(p.id));
     return true;
   });
+  // 4) إشعار مجموعة البوت بنتيجة كل منشور انتهى.
+  for (const p of finishedNow) await notifyGroup(postSummary(p));
   return { due: claimed.length, sent: claimed.map(p => p.id) };
 }
