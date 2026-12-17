@@ -53,15 +53,31 @@ export async function listVideos(page?: string): Promise<{ videos: YtVideo[]; ne
   if (!ids.length) return { videos: [], next: null };
   const v = await yt('videos', { part: 'snippet,statistics,contentDetails', id: ids.join(',') });
   const byId = new Map<string, any>((v.items || []).map((x: any) => [x.id, x]));
+  const res = await resolutions(ids);
   const videos: YtVideo[] = ids.map(id => byId.get(id)).filter(Boolean).map((x: any) => ({
     id: x.id,
     title: x.snippet?.title || '',
     publishedAt: x.snippet?.publishedAt || null,
     thumb: x.snippet?.thumbnails?.medium?.url || x.snippet?.thumbnails?.default?.url || null,
     duration: x.contentDetails?.duration || null,
+    hd: x.contentDetails?.definition === 'hd', height: res.get(x.id) ?? null,
     views: num(x.statistics?.viewCount), likes: num(x.statistics?.likeCount), comments: num(x.statistics?.commentCount),
   }));
   return { videos, next: pl.nextPageToken || null };
+}
+
+// دقة الملف الأصلي (fileDetails) لا يعطيها يوتيوب إلا لصاحب القناة، فتظهر فقط بعد ربط القناة.
+async function resolutions(ids: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!(await getSetting('YOUTUBE_REFRESH_TOKEN'))) return out;
+  try {
+    const j = await yt('videos', { part: 'fileDetails', id: ids.join(',') }, { token: await accessToken() });
+    for (const x of j.items || []) {
+      const h = Math.max(0, ...(x.fileDetails?.videoStreams || []).map((s: any) => Math.min(s.heightPixels || 0, s.widthPixels || 0) || s.heightPixels || 0));
+      if (h) out.set(x.id, h);
+    }
+  } catch {}
+  return out;
 }
 
 const toComment = (c: any): YtComment => ({
