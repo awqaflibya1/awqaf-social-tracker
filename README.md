@@ -62,6 +62,7 @@
 │   ├── schedule.ts           ← تخزين المنشورات المجدولة (schedule/index.json) ودورة النشر runDue
 │   ├── youtube.ts            ← يوتيوب: قائمة الفيديوهات والتعليقات، الرد باسم القناة، وربط حساب جوجل (OAuth)
 │   ├── meta.ts               ← فيسبوك وإنستغرام: المنشورات والتعليقات، والرد باسم الصفحة أو الحساب
+│   ├── fbpages.ts            ← صفحات فيسبوك التي يديرها الحساب: جلب مفاتيحها الدائمة من توكن المستخدم وحفظها مشفّرة
 │   ├── publishers.ts         ← النشر الفعلي: تليجرام (بوت)، فيسبوك وإنستغرام (Graph API)، يوتيوب (uploadVideo في youtube.ts)، X (API v2)
 │   ├── branding.ts           ← هوية اللوحة: الاسم والشعار (تُعدّل من الإعدادات)
 │   ├── auth.ts               ← التحقق من مفتاح الدخول ومفتاح الأدمن ومفتاح الـ cron
@@ -152,7 +153,18 @@
 
 الكل يعمل بمفتاح الصفحة نفسه (`FB_PAGE_TOKEN`)، والـ API في `app/api/meta/route.ts` و`lib/meta.ts`.
 
-**توليد مفتاح الصفحة طويل الأمد (مرة واحدة، يقوم بها مدير الصفحة):**
+**كل الصفحات بمفتاح واحد (توكن المستخدم):**
+- ضع في الإعدادات **توكن مستخدم فيسبوك الممدّد** (`FB_USER_TOKEN`) و**رقم الصفحة الرئيسية** (`FB_PAGE_ID`).
+- عند الحفظ تجلب اللوحة `me/accounts` وتحفظ مشفّراً (`FB_PAGES`) مفتاحاً دائماً لكل صفحة يديرها الحساب (المكاتب والجوائز والمتحدث الرسمي…).
+- مفاتيح الصفحات المأخوذة من توكن ممدّد **لا تنتهي**، فتبقى تعمل حتى بعد انتهاء توكن المستخدم (60 يوماً). أعد حفظ توكن جديد فقط لإضافة صفحات جديدة أو إن غُيّرت كلمة سر الحساب.
+- الجمع اليومي (`/api/collect`) يعيد جلب القائمة ما دام توكن المستخدم صالحاً، فتُضاف الصفحات الجديدة تلقائياً.
+- في **الجدولة** يظهر عند اختيار فيسبوك مربع لاختيار الصفحات (بحث، تحديد الكل، الرئيسية فقط). نتيجة كل صفحة تُحفظ، وإعادة المحاولة تنشر فقط على الصفحات التي فشلت.
+- في **التحليل > فيسبوك** قائمة لاختيار الصفحة، فتظهر منشوراتها وتعليقاتها ويُرد باسمها.
+- `FB_PAGE_TOKEN` اختياري الآن: إن وُجد يُستعمل للصفحة الرئيسية، وإلا يُؤخذ مفتاحها من القائمة.
+
+**توكن المستخدم الممدّد:** افتح [أداة رموز الوصول](https://developers.facebook.com/tools/accesstoken/) وانسخ **User Token** تحت تطبيق الهيئة (تأكد في أداة التصحيح أن انتهاءه بعد شهرين تقريباً، وإلا اضغط **Extend Access Token**).
+
+**توليد مفتاح صفحة واحدة طويل الأمد (طريقة بديلة، للصفحة الرئيسية فقط):**
 1. افتح [Graph API Explorer](https://developers.facebook.com/tools/explorer) واختر تطبيق الهيئة.
 2. أضف الصلاحيات: `pages_show_list`، `pages_read_engagement`، `read_insights`، `pages_read_user_content`، `pages_manage_posts`، `pages_manage_engagement`، `instagram_basic`، `instagram_manage_insights`، `instagram_content_publish`، `instagram_manage_comments`، `business_management`.
 3. اضغط **Generate Access Token**، واختر في نافذة الموافقة صفحة **AwqafLibya** وحساب **awqaf_ly**.
@@ -268,7 +280,8 @@
 | `FB_PAGE_ID` | لفيسبوك | رقم صفحة AwqafLibya. يُفضَّل إدخاله من قسم الإعدادات. |
 | `IG_USER_ID` | اختياري | رقم حساب إنستغرام، فقط إن لم يُكتشف من صفحة فيسبوك. |
 | `IG_ACCESS_TOKEN` | اختياري | مفتاح Instagram Login، فقط إن لم يكن الحساب مربوطاً بصفحة فيسبوك. |
-| `FB_PAGE_TOKEN` | لفيسبوك وإنستغرام | Page Access Token طويل الأمد. القراءة: `pages_show_list`، `pages_read_engagement`، `read_insights`، `pages_read_user_content`. النشر والرد: `pages_manage_posts`، `pages_manage_engagement`. إنستغرام المربوط: `instagram_basic`، `instagram_manage_insights`، `instagram_content_publish`، `instagram_manage_comments`. يُفضَّل إدخاله من قسم الإعدادات. |
+| `FB_USER_TOKEN` | لكل الصفحات | توكن المستخدم الممدّد (60 يوماً). تُستخرج منه مفاتيح دائمة لكل الصفحات وتُحفظ مشفّرة. يُدخل من قسم الإعدادات. |
+| `FB_PAGE_TOKEN` | اختياري مع `FB_USER_TOKEN` | Page Access Token طويل الأمد. القراءة: `pages_show_list`، `pages_read_engagement`، `read_insights`، `pages_read_user_content`. النشر والرد: `pages_manage_posts`، `pages_manage_engagement`. إنستغرام المربوط: `instagram_basic`، `instagram_manage_insights`، `instagram_content_publish`، `instagram_manage_comments`. يُفضَّل إدخاله من قسم الإعدادات. |
 | `TELEGRAM_BOT_TOKEN` | للنشر على تليجرام | مفتاح البوت من @BotFather. يُفضَّل إدخاله من قسم الإعدادات. |
 | `YOUTUBE_API_KEY` | اختياري | مفتاح YouTube Data API v3 لعدد المشتركين وقائمة الفيديوهات والتعليقات. يُفضَّل إدخاله من قسم الإعدادات. |
 | `GOOGLE_CLIENT_ID` و`GOOGLE_CLIENT_SECRET` | للرد على يوتيوب | بيانات OAuth client من Google Cloud، لربط القناة والرد على التعليقات. تُدخل من قسم الإعدادات. |

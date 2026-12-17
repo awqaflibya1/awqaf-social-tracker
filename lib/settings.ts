@@ -11,6 +11,7 @@ type Settings = Record<string, string>;
 export const FIELDS = [
   { key: 'YOUTUBE_API_KEY', label: 'مفتاح YouTube Data API', hint: 'لعرض عدد مشتركي يوتيوب', secret: true },
   { key: 'FB_PAGE_ID', label: 'رقم صفحة فيسبوك (Page ID)', hint: 'رقم صفحة AwqafLibya', secret: false },
+  { key: 'FB_USER_TOKEN', label: 'توكن مستخدم فيسبوك الممدّد (لكل الصفحات)', hint: 'توكن المستخدم من أداة رموز الوصول (ينتهي بعد 60 يوماً). عند الحفظ تجلب اللوحة منه مفاتيح دائمة لكل الصفحات التي يديرها الحساب، للنشر والرد على أي صفحة. يكفي بدل مفتاح الصفحة الرئيسية إن كان رقمها مضبوطاً', secret: true },
   { key: 'FB_PAGE_TOKEN', label: 'مفتاح صفحة فيسبوك (Page Access Token)', hint: 'مفتاح الصفحة طويل الأمد (من me/accounts بمفتاح مستخدم ممدّد). للقراءة: pages_read_engagement و read_insights و pages_read_user_content. للنشر والرد: pages_manage_posts و pages_manage_engagement. ويكفي لإنستغرام المربوط بالصفحة مع instagram_basic و instagram_manage_insights و instagram_content_publish و instagram_manage_comments', secret: true },
   { key: 'IG_USER_ID', label: 'رقم حساب إنستغرام (اختياري)', hint: 'يُكتشف تلقائياً من صفحة فيسبوك المربوطة. اكتبه فقط إن لم يُكتشف', secret: false },
   { key: 'IG_ACCESS_TOKEN', label: 'مفتاح إنستغرام المباشر (اختياري)', hint: 'فقط إن لم يكن الحساب مربوطاً بصفحة فيسبوك: Instagram Login بصلاحيات instagram_business_basic و instagram_business_manage_insights', secret: true },
@@ -24,7 +25,7 @@ export const FIELDS = [
   { key: 'GOOGLE_CLIENT_SECRET', label: 'يوتيوب للرد: Google Client Secret', hint: 'يأتي مع Client ID. بعد الحفظ اضغط «ربط القناة» في قسم يوتيوب', secret: true },
 ];
 // مفاتيح داخلية تكتبها اللوحة بنفسها (مثل ربط يوتيوب)، لا تظهر في الإعدادات ولا تُعدّل منها.
-const INTERNAL = ['YOUTUBE_REFRESH_TOKEN', 'YOUTUBE_CONNECTED'];
+const INTERNAL = ['YOUTUBE_REFRESH_TOKEN', 'YOUTUBE_CONNECTED', 'FB_PAGES'];
 const PATH = 'config/settings.enc';
 let cache: Settings | null = null, cacheAt = 0;
 

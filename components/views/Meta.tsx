@@ -4,7 +4,7 @@ import { Icon } from '../Icon';
 import { AdminLogin, ADMIN_SKEY } from '../Admin';
 import { Empty } from '../ui';
 import { dateTime, fmt } from '@/lib/format';
-import type { MetaComment, MetaNet, MetaPost, MetaThread } from '@/lib/types';
+import type { FbPage, MetaComment, MetaNet, MetaPost, MetaThread } from '@/lib/types';
 
 // فيسبوك وإنستغرام داخل «المنصات»: المنشورات وتعليقاتها والرد عليها.
 // القراءة بمفتاح اللوحة، والرد بمفتاح الأدمن (يُنشر باسم الصفحة أو الحساب).
@@ -37,22 +37,31 @@ export function MetaComments({ net }: { net: MetaNet }) {
   const [admin, setAdmin] = useState<string | null>(null);
   const [askAdmin, setAskAdmin] = useState(false);
   const [adminErr, setAdminErr] = useState('');
+  // فيسبوك: كل الصفحات التي يديرها الحساب، والافتراضي الرئيسية.
+  const [pages, setPages] = useState<FbPage[]>([]);
+  const [page, setPage] = useState<string>('');
   useEffect(() => { setAdmin(sessionStorage.getItem(ADMIN_SKEY)); }, []);
+  useEffect(() => {
+    if (net !== 'facebook') return;
+    get<{ pages: FbPage[]; main: string | null }>({ net, view: 'pages' })
+      .then(j => { setPages(j.pages); setPage(p => p || j.main || j.pages[0]?.id || ''); }).catch(() => {});
+  }, [net]);
+  const pageParam = net === 'facebook' ? page || undefined : undefined;
 
   const more = useCallback(async (after?: string) => {
     setBusy(true); setErr('');
     try {
-      const j = await get<{ posts: MetaPost[]; next: string | null; ready: boolean }>({ net, view: 'posts', after });
+      const j = await get<{ posts: MetaPost[]; next: string | null; ready: boolean }>({ net, view: 'posts', after, page: pageParam });
       setReady(j.ready);
       setPosts(v => ({ items: [...(after && v ? v.items : []), ...j.posts], next: j.next }));
     } catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
-  }, [net]);
-  useEffect(() => { setOpen(null); setPosts(null); more(); }, [more]);
+  }, [net, pageParam]);
+  useEffect(() => { if (net === 'facebook' && !page) return; setOpen(null); setPosts(null); more(); }, [more, net, page]);
 
   const sendReply = async (parentId: string, text: string): Promise<MetaComment | null> => {
     if (!admin) { setAskAdmin(true); setAdminErr(''); return null; }
-    try { return (await post<{ comment: MetaComment }>(admin, { action: 'reply', net, parentId, text })).comment; }
+    try { return (await post<{ comment: MetaComment }>(admin, { action: 'reply', net, parentId, text, page: pageParam })).comment; }
     catch (e) {
       if ((e as { admin?: boolean }).admin) { setAdmin(null); setAskAdmin(true); setAdminErr('مفتاح الأدمن غير صحيح'); return null; }
       throw e;
@@ -61,9 +70,17 @@ export function MetaComments({ net }: { net: MetaNet }) {
 
   return (
     <div className="yt">
-      <h3 className="yt-head"><span className={`bubble ${CLS[net]}`}><Icon name={net} /></span>منشورات {NAME[net]} وتعليقاتها</h3>
+      <h3 className="yt-head"><span className={`bubble ${CLS[net]}`}><Icon name={net} /></span>منشورات {NAME[net]} وتعليقاتها{net === 'facebook' && pages.length > 1 ? ' · كل الصفحات' : ''}</h3>
       {!ready && (
         <div className="yt-conn"><Icon name="lock" /><span>أضف <b>رقم صفحة فيسبوك</b> و<b>مفتاح الصفحة</b> في الإعدادات لعرض المنشورات والتعليقات والرد عليها{net === 'instagram' ? ' (حساب إنستغرام المربوط بالصفحة يُكتشف تلقائياً)' : ''}.</span></div>
+      )}
+      {net === 'facebook' && pages.length > 1 && (
+        <div className="meta-page"><Icon name="facebook" /><b>الصفحة:</b>
+          <select value={page} onChange={e => setPage(e.target.value)}>
+            {pages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <small className="hint">{pages.length} صفحة</small>
+        </div>
       )}
       {askAdmin && !admin && (
         <AdminLogin error={adminErr} note="الرد على التعليقات للأدمن فقط. أدخل مفتاح الأدمن مرة واحدة لهذه الجلسة."
@@ -74,7 +91,7 @@ export function MetaComments({ net }: { net: MetaNet }) {
         <>
           <button className="btn sec back" onClick={() => setOpen(null)}><span className="rot"><Icon name="up" /></span>كل المنشورات</button>
           <PostItem p={open} />
-          <Comments net={net} post={open.id} sendReply={sendReply} />
+          <Comments net={net} post={open.id} page={pageParam} sendReply={sendReply} />
         </>
       ) : ready && (
         <div className="list">
@@ -109,7 +126,7 @@ function PostItem({ p, onOpen }: { p: MetaPost; onOpen?: () => void }) {
 
 type Send = (parentId: string, text: string) => Promise<MetaComment | null>;
 
-function Comments({ net, post: postId, sendReply }: { net: MetaNet; post: string; sendReply: Send }) {
+function Comments({ net, post: postId, page, sendReply }: { net: MetaNet; post: string; page?: string; sendReply: Send }) {
   const [data, setData] = useState<Page<MetaThread> | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -117,11 +134,11 @@ function Comments({ net, post: postId, sendReply }: { net: MetaNet; post: string
   const load = useCallback(async (after?: string) => {
     setBusy(true); setErr('');
     try {
-      const j = await get<{ threads: MetaThread[]; next: string | null }>({ net, view: 'comments', post: postId, after });
+      const j = await get<{ threads: MetaThread[]; next: string | null }>({ net, view: 'comments', post: postId, after, page });
       setData(d => ({ items: [...(after && d ? d.items : []), ...j.threads], next: j.next }));
     } catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
-  }, [net, postId]);
+  }, [net, postId, page]);
   useEffect(() => { setData(null); load(); }, [load]);
   const update = (t: MetaThread) => setData(d => d && ({ ...d, items: d.items.map(x => x.id === t.id ? t : x) }));
   const items = (data?.items || []).filter(t => !onlyOpen || !t.answered);

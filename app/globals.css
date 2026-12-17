@@ -209,3 +209,13 @@ nav.side button .pill.ig{color:#C13584}
 .legal-doc[dir=ltr]{font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.7}
 #login .legal-links{margin:0;display:flex;gap:8px;justify-content:center;font-size:13px;color:var(--muted)}
 #login .legal-links a{color:var(--muted)}
+
+/* اختيار صفحات فيسبوك في الجدولة */
+.pg-pick{display:grid;gap:8px}.pg-pick .lbl2 small{color:var(--muted);font-weight:400}
+.pg-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pg-tools .field{flex:1;min-width:180px}
+.pg-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;max-height:260px;overflow:auto;padding:2px}
+.pg-list label{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:6px 8px;font-size:12.5px;cursor:pointer;line-height:1.4}
+.pg-list label.on{border-color:var(--brand2);background:#f2f9f6}
+.pg-list img,.pg-list .av{width:26px;height:26px;border-radius:50%;flex:none;background:#eee;display:grid;place-items:center;color:var(--fb)}
+.pg-list .av svg.i{width:14px;height:14px}.pg-list .chip{margin-inline-start:6px;font-size:10px}
+.meta-page{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px}.meta-page select{flex:1;min-width:200px;font:inherit;padding:8px 10px;border-radius:12px;border:1.5px solid var(--line);background:#fff}
