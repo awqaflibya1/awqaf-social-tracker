@@ -18,7 +18,7 @@ import type { ChangeEntry, DataResponse } from '@/lib/types';
 // [أيقونة، العنوان، الوصف] لكل قسم.
 const SECTIONS: Record<Exclude<View, 'stats'>, [string, string, string]> = {
   home: ['home', 'الرئيسية', 'نظرة عامة على كل المنصات'],
-  schedule: ['send', 'جدولة النشر', 'تليجرام ويوتيوب وإنستغرام وX · للأدمن فقط'],
+  schedule: ['send', 'جدولة النشر', 'تليجرام وفيسبوك ويوتيوب وإنستغرام وX · للأدمن فقط'],
   live: ['live', 'البث المباشر', 'يوتيوب وفيسبوك معاً من OBS · للأدمن فقط'],
   posts: ['award', 'أفضل المنشورات', 'الأعلى وصولاً خلال آخر 7 أيام'],
   accounts: ['list', 'سجل الحسابات', 'الحسابات الرسمية والفروع'],

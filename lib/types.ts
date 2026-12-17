@@ -24,21 +24,24 @@ export interface Snapshot { date: string; collectedAt: string; accounts: Record<
 export interface DataResponse { accounts: Account[]; snapshots: Snapshot[]; storage: boolean; live: boolean; }
 
 export interface SettingField { key: string; label: string; hint: string; source: 'settings' | 'env' | null; preview: string | null; }
-export interface SettingsResponse { storage: boolean; secret: boolean; canSave: boolean; fields: SettingField[]; }
+export interface SettingsResponse { storage: boolean; secret: boolean; canSave: boolean; fields: SettingField[]; pages?: { count: number; at: string } | { error: string }; }
 
 export interface ChangeEntry { sha: string; author: string; date: string; subject: string; }
 
 // جدولة المنشورات
 export type SchedPlatform = 'telegram' | 'facebook' | 'instagram' | 'x' | 'youtube';
 export interface SchedMedia { pathname: string; kind: 'photo' | 'video'; contentType: string; name: string; size: number; }
-export interface PublishResult { ok: boolean; error?: string; url?: string; pending?: string; at?: string; tries?: number; fatal?: boolean; }
+export interface PublishResult { ok: boolean; error?: string; url?: string; pending?: string; at?: string; tries?: number; fatal?: boolean;
+  pages?: Record<string, { ok: boolean; url?: string; error?: string }>; // نتيجة كل صفحة فيسبوك
+}
 export interface ScheduledPost {
   id: string; text: string; title?: string; platforms: SchedPlatform[]; at: string; media?: SchedMedia;
+  fbPages?: string[]; // صفحات فيسبوك المختارة (الافتراضي: الرئيسية)
   status: 'scheduled' | 'sending' | 'done' | 'partial' | 'failed';
   results: Partial<Record<SchedPlatform, PublishResult>>;
   createdAt: string; claimedAt?: string; doneAt?: string;
 }
-export interface ScheduleResponse { posts: ScheduledPost[]; missing: Record<SchedPlatform, string | null>; storage: boolean; }
+export interface ScheduleResponse { posts: ScheduledPost[]; missing: Record<SchedPlatform, string | null>; storage: boolean; fbPages: FbPage[]; fbMain: string | null; }
 
 // يوتيوب: الفيديوهات والتعليقات
 export interface YtVideo { id: string; title: string; publishedAt: string | null; thumb: string | null; duration: string | null; hd: boolean; height: number | null; views: number | null; likes: number | null; comments: number | null; }
@@ -62,3 +65,5 @@ export interface MetaPost { id: string; url: string; date: string | null; text: 
 export interface MetaComment { id: string; author: string; text: string; likes: number; publishedAt: string | null; mine: boolean; }
 export interface MetaThread { id: string; postId: string; top: MetaComment; replyCount: number; canReply: boolean; replies: MetaComment[]; answered: boolean; }
 export interface MetaStatus { configured: boolean; name: string | null; username: string | null; error: string | null; }
+
+export interface FbPage { id: string; name: string; username?: string; picture?: string; }

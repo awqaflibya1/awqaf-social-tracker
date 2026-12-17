@@ -1,4 +1,5 @@
 import { getSetting } from './settings';
+import { pageToken } from './fbpages';
 import type { AccountResult, Post } from './types';
 const UA = 'Mozilla/5.0 (compatible; AwqafTracker/0.1)';
 
@@ -68,7 +69,7 @@ function classifyTitle(t: string): string {
 }
 
 export async function collectFacebook(): Promise<AccountResult> {
-  const id = await getSetting('FB_PAGE_ID'), token = await getSetting('FB_PAGE_TOKEN');
+  const id = await getSetting('FB_PAGE_ID'), token = await pageToken(id);
   if (!id || !token) return { skipped: 'أضف مفتاح فيسبوك من قسم الإعدادات' };
   const v = process.env.FB_GRAPH_VERSION || 'v23.0';
   const base = `https://graph.facebook.com/${v}`;
@@ -87,7 +88,9 @@ export async function collectFacebook(): Promise<AccountResult> {
     const st = p.status_type || '';
     const type = /video/.test(st) ? 'video' : /photo/.test(st) ? 'photo' : /link|shared/.test(st) ? 'link' : 'text';
     const metric = (name: string): number | undefined => {
-      const v = (p.insights?.data || []).find((r: any) => r.name === name)?.values?.[0]?.value;
+      // قد يرجع المقياس بأكثر من فترة (lifetime و day)؛ نعتمد lifetime.
+      const rows = (p.insights?.data || []).filter((r: any) => r.name === name);
+      const v = (rows.find((r: any) => r.period === 'lifetime') || rows[0])?.values?.[0]?.value;
       return typeof v === 'number' ? v : undefined;
     };
     const views = metric('post_media_view') ?? null, reach = metric('post_total_media_view_unique');
@@ -106,9 +109,9 @@ export async function collectInstagram(): Promise<AccountResult> {
   if (igToken) {
     base = `https://graph.instagram.com/${v}`; token = igToken; id = id || 'me';
   } else {
-    const pageToken = await getSetting('FB_PAGE_TOKEN'), pageId = await getSetting('FB_PAGE_ID');
-    if (!pageToken) return { skipped: 'أضف مفتاح فيسبوك (المربوط بإنستغرام) أو مفتاح إنستغرام من قسم الإعدادات' };
-    base = `https://graph.facebook.com/${v}`; token = pageToken;
+    const pageId = await getSetting('FB_PAGE_ID'), mainToken = await pageToken(pageId);
+    if (!mainToken) return { skipped: 'أضف مفتاح فيسبوك (المربوط بإنستغرام) أو مفتاح إنستغرام من قسم الإعدادات' };
+    base = `https://graph.facebook.com/${v}`; token = mainToken;
     if (!id) {
       if (!pageId) return { skipped: 'أضف رقم صفحة فيسبوك أو رقم حساب إنستغرام من قسم الإعدادات' };
       const pg = await (await fetch(`${base}/${pageId}?fields=instagram_business_account&access_token=${token}`)).json();

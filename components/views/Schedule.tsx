@@ -5,7 +5,7 @@ import { Icon } from '../Icon';
 import { AdminLogin, ADMIN_SKEY } from '../Admin';
 import { Empty, SecTitle } from '../ui';
 import { dateTime, fmt } from '@/lib/format';
-import type { SchedMedia, SchedPlatform, ScheduledPost, ScheduleResponse } from '@/lib/types';
+import type { FbPage, SchedMedia, SchedPlatform, ScheduledPost, ScheduleResponse } from '@/lib/types';
 
 // جدولة المنشورات: كتابة المنشور، اختيار المنصات والوقت (بتوقيت ليبيا)، وإرفاق صورة أو فيديو.
 // النشر الفعلي يتم على الخادم (lib/schedule.ts) في دورة كل بضع دقائق.
@@ -26,10 +26,38 @@ const toLocal = (t: number) => new Date(t + LY).toISOString().slice(0, 16);
 const fromLocal = (v: string) => new Date(`${v}:00+02:00`).toISOString();
 const size = (b: number) => b > 1048576 ? `${(b / 1048576).toFixed(1)} م.ب` : `${Math.ceil(b / 1024)} ك.ب`;
 
+// اختيار صفحات فيسبوك للنشر (كل الصفحات التي يديرها الحساب).
+function PagePicker({ pages, main, sel, setSel }: { pages: FbPage[]; main: string | null; sel: string[]; setSel: (v: string[]) => void }) {
+  const [q, setQ] = useState('');
+  const shown = pages.filter(p => !q.trim() || (p.name + ' ' + (p.username || '')).toLowerCase().includes(q.trim().toLowerCase()));
+  const toggle = (id: string) => setSel(sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]);
+  return (
+    <div className="pg-pick">
+      <div className="lbl2">صفحات فيسبوك <small>({sel.length} من {pages.length})</small></div>
+      <div className="pg-tools">
+        <div className="field"><Icon name="search" /><input placeholder="ابحث عن صفحة…" value={q} onChange={e => setQ(e.target.value)} /></div>
+        <button type="button" className="btn sec" onClick={() => setSel([...new Set([...sel, ...shown.map(p => p.id)])])}>تحديد {q ? 'النتائج' : 'الكل'}</button>
+        <button type="button" className="btn sec" onClick={() => setSel(main ? [main] : [])}>الرئيسية فقط</button>
+      </div>
+      <div className="pg-list">
+        {shown.map(p => (
+          <label key={p.id} className={sel.includes(p.id) ? 'on' : ''}>
+            <input type="checkbox" checked={sel.includes(p.id)} onChange={() => toggle(p.id)} />
+            {p.picture ? <img src={p.picture} alt="" referrerPolicy="no-referrer" loading="lazy" /> : <span className="av"><Icon name="facebook" /></span>}
+            <span>{p.name}{p.id === main && <small className="chip up">الرئيسية</small>}</span>
+          </label>
+        ))}
+        {!shown.length && <small className="hint">لا توجد صفحة بهذا الاسم.</small>}
+      </div>
+    </div>
+  );
+}
+
 function Composer({ admin, data, onDone }: { admin: string; data: ScheduleResponse; onDone: (d: ScheduleResponse) => void }) {
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
   const [plats, setPlats] = useState<SchedPlatform[]>(['telegram']);
+  const [fbSel, setFbSel] = useState<string[]>(() => data.fbMain ? [data.fbMain] : []);
   const [when, setWhen] = useState(() => toLocal(Date.now() + 3600_000));
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -67,8 +95,9 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
     if (!plats.length) return setErr('اختر منصة واحدة على الأقل');
     if (!text.trim() && !file) return setErr('اكتب نصاً أو أرفق ملفاً');
     if (plats.includes('youtube') && !title.trim()) return setErr('اكتب عنوان الفيديو ليوتيوب');
+    if (plats.includes('facebook') && data.fbPages.length > 1 && !fbSel.length) return setErr('اختر صفحة فيسبوك واحدة على الأقل');
     if (!now && Date.parse(fromLocal(when)) < Date.now() - 60_000) return setErr('الوقت المختار مضى');
-    if (now && !confirm('نشر هذا الموضوع الآن على المنصات المختارة؟')) return;
+    if (now && !confirm(plats.includes('facebook') && fbSel.length > 1 ? `نشر هذا الموضوع الآن على المنصات المختارة و${fbSel.length} صفحات فيسبوك؟` : 'نشر هذا الموضوع الآن على المنصات المختارة؟')) return;
     setBusy(true);
     try {
       let media: SchedMedia | undefined;
@@ -83,7 +112,7 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
       }
       const r = await fetch('/api/schedule', {
         method: 'POST', headers: { 'x-admin-key': admin, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'create', text, title, platforms: plats, media, at: now ? null : fromLocal(when) }),
+        body: JSON.stringify({ action: 'create', text, title, platforms: plats, media, fbPages: plats.includes('facebook') ? fbSel : undefined, at: now ? null : fromLocal(when) }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'حدث خطأ');
@@ -116,6 +145,8 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
           );
         })}
       </div>
+
+      {plats.includes('facebook') && data.fbPages.length > 1 && <PagePicker pages={data.fbPages} main={data.fbMain} sel={fbSel} setSel={setFbSel} />}
 
       <div className="lbl2">صورة أو فيديو (اختياري)</div>
       {file ? (
@@ -163,7 +194,9 @@ function PostItem({ p, act }: { p: ScheduledPost; act: (action: string, id: stri
           {p.platforms.map(k => {
             const r = p.results[k], pl = PL.find(x => x.k === k)!;
             const c = r?.ok ? 'up' : r?.error ? 'down' : '';
-            const inner = <><Icon name={pl.icon} />{pl.label}{r?.ok ? ' ✓' : ''}</>;
+            const np = k === 'facebook' && (p.fbPages?.length || 0) > 1 ? p.fbPages!.length : 0;
+            const okp = np ? p.fbPages!.filter(id => r?.pages?.[id]?.ok).length : 0;
+            const inner = <><Icon name={pl.icon} />{pl.label}{np ? ` ${okp}/${np}` : ''}{r?.ok ? ' ✓' : ''}</>;
             return r?.url
               ? <a key={k} className={`chip ${c}`} href={r.url} target="_blank" rel="noreferrer">{inner}<Icon name="ext" /></a>
               : <span key={k} className={`chip ${c}`} title={r?.error}>{inner}</span>;
