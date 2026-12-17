@@ -4,6 +4,7 @@
 // (وإنستغرام يُكتشف تلقائياً من الصفحة، أو IG_ACCESS_TOKEN / IG_USER_ID إن وُجدا).
 import { getSetting } from './settings';
 import { mainPageId, pageToken } from './fbpages';
+import { linkedInstagram } from './instagram-link';
 import type { MetaComment, MetaPlatform, MetaPost, MetaStatus, MetaThread } from './types';
 
 export class MetaError extends Error { constructor(msg: string, public status = 502) { super(msg); } }
@@ -13,7 +14,17 @@ const V = () => process.env.FB_GRAPH_VERSION || 'v23.0';
 // رسائل أخطاء Meta الشائعة بالعربي.
 function explain(e: any, fallback: string): string {
   const code = e?.code, sub = e?.error_subcode, msg = String(e?.message || '');
-  if (code === 190) return sub === 463 ? 'انتهت صلاحية مفتاح فيسبوك. أنشئ مفتاحاً طويل الأمد جديداً واحفظه في الإعدادات' : 'مفتاح فيسبوك غير صالح. أعد إنشاءه واحفظه في الإعدادات';
+  if (code === 190) {
+    // نذكر رسالة Meta الأصلية مع التفسير، لأن أسباب 190 كثيرة.
+    const why: Record<number, string> = {
+      463: 'انتهت صلاحية المفتاح (غالباً مفتاح قصير الأمد لساعة أو ساعتين)',
+      460: 'تغيّرت كلمة مرور حساب فيسبوك الذي أنشأ المفتاح، فأُلغي المفتاح',
+      464: 'حساب فيسبوك الذي أنشأ المفتاح يحتاج تأكيداً من فيسبوك',
+      467: 'المفتاح أُلغي (خروج من الحساب، أو إزالة التطبيق، أو تغيير الصلاحيات)',
+      492: 'صاحب المفتاح لم يعد له دور مدير على الصفحة',
+    };
+    return `مفتاح فيسبوك لم يعد صالحاً: ${why[sub] || 'رفضه فيسبوك'}. احفظ توكن المستخدم الممدّد من جديد في الإعدادات (الخطوات في README). رسالة فيسبوك: ${msg.slice(0, 160)}`;
+  }
   if (code === 4 || code === 17 || code === 32 || code === 613) return 'تجاوزنا حد الطلبات المسموح من Meta مؤقتاً. حاول بعد دقائق';
   if (code === 10 || code === 200 || /permission/i.test(msg)) {
     if (/pages_manage_engagement/.test(msg)) return 'المفتاح لا يملك صلاحية الرد. أعد إنشاءه مع pages_manage_engagement';
@@ -72,9 +83,8 @@ async function igCtx(): Promise<Ctx> {
   if (!id) {
     const pageId = await getSetting('FB_PAGE_ID');
     if (!pageId) throw new MetaError('أضف رقم صفحة فيسبوك من قسم الإعدادات', 409);
-    const pg = await call({ base, token }, pageId, { fields: 'instagram_business_account' });
-    id = pg.instagram_business_account?.id;
-    if (!id) throw new MetaError('حساب إنستغرام غير مربوط بصفحة فيسبوك. اربطه من إعدادات الصفحة', 409);
+    try { id = await linkedInstagram(base, pageId, token); }
+    catch (e) { throw new MetaError((e as Error).message, 409); }
   }
   const me = await call({ base, token }, id!, { fields: 'id,username,name' });
   const ig = { base, token, id: me.id || id!, name: me.name || me.username || '', username: me.username || '' };
@@ -226,4 +236,20 @@ export async function reply(p: MetaPlatform, parent: string, text: string, fbPag
   const c = await ctxOf(p, fbPage);
   const j = await call(c, p === 'facebook' ? `${parent}/comments` : `${parent}/replies`, { message: body }, 'POST');
   return { id: j.id, author: p === 'instagram' ? c.username || c.name : c.name, text: body, likes: 0, publishedAt: new Date().toISOString(), mine: true };
+}
+
+/* ---------- إعادة نشر منشور صفحة الأوقاف على صفحات أخرى ---------- */
+// تُنشر مشاركة للمنشور (رابطه) على كل صفحة مختارة بمفتاحها، مع نص اختياري.
+export async function sharePost(postUrl: string, pageIds: string[], message: string): Promise<{ id: string; ok: boolean; url?: string; error?: string }[]> {
+  if (!/^https:\/\/(www\.)?facebook\.com\//.test(postUrl)) throw new MetaError('رابط المنشور غير صحيح', 400);
+  if (!pageIds.length) throw new MetaError('اختر صفحة واحدة على الأقل', 400);
+  const base = `https://graph.facebook.com/${V()}`;
+  return Promise.all(pageIds.slice(0, 100).map(async id => {
+    const token = /^\d+$/.test(id) ? await pageToken(id) : null;
+    if (!token) return { id, ok: false, error: 'الصفحة غير مربوطة' };
+    try {
+      const j = await call({ base, token }, `${id}/feed`, { link: postUrl, message: message.trim() || undefined }, 'POST');
+      return { id, ok: true, url: j.id ? `https://www.facebook.com/${j.id}` : undefined };
+    } catch (e) { return { id, ok: false, error: (e as Error).message }; }
+  }));
 }

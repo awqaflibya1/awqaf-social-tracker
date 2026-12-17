@@ -3,9 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { upload } from '@vercel/blob/client';
 import { Icon } from '../Icon';
 import { AdminLogin, ADMIN_SKEY } from '../Admin';
+import { PagePick } from '../PagePick';
 import { Empty, SecTitle } from '../ui';
 import { dateTime, fmt } from '@/lib/format';
-import type { FbPage, SchedMedia, SchedPlatform, ScheduledPost, ScheduleResponse } from '@/lib/types';
+import type { SchedMedia, SchedPlatform, ScheduledPost, ScheduleResponse } from '@/lib/types';
 
 // جدولة المنشورات: كتابة المنشور، اختيار المنصات والوقت (بتوقيت ليبيا)، وإرفاق صورة أو فيديو.
 // النشر الفعلي يتم على الخادم (lib/schedule.ts) في دورة كل بضع دقائق.
@@ -26,36 +27,10 @@ const toLocal = (t: number) => new Date(t + LY).toISOString().slice(0, 16);
 const fromLocal = (v: string) => new Date(`${v}:00+02:00`).toISOString();
 const size = (b: number) => b > 1048576 ? `${(b / 1048576).toFixed(1)} م.ب` : `${Math.ceil(b / 1024)} ك.ب`;
 
-// اختيار صفحات فيسبوك للنشر (كل الصفحات التي يديرها الحساب).
-function PagePicker({ pages, main, sel, setSel }: { pages: FbPage[]; main: string | null; sel: string[]; setSel: (v: string[]) => void }) {
-  const [q, setQ] = useState('');
-  const shown = pages.filter(p => !q.trim() || (p.name + ' ' + (p.username || '')).toLowerCase().includes(q.trim().toLowerCase()));
-  const toggle = (id: string) => setSel(sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]);
-  return (
-    <div className="pg-pick">
-      <div className="lbl2">صفحات فيسبوك <small>({sel.length} من {pages.length})</small></div>
-      <div className="pg-tools">
-        <div className="field"><Icon name="search" /><input placeholder="ابحث عن صفحة…" value={q} onChange={e => setQ(e.target.value)} /></div>
-        <button type="button" className="btn sec" onClick={() => setSel([...new Set([...sel, ...shown.map(p => p.id)])])}>تحديد {q ? 'النتائج' : 'الكل'}</button>
-        <button type="button" className="btn sec" onClick={() => setSel(main ? [main] : [])}>الرئيسية فقط</button>
-      </div>
-      <div className="pg-list">
-        {shown.map(p => (
-          <label key={p.id} className={sel.includes(p.id) ? 'on' : ''}>
-            <input type="checkbox" checked={sel.includes(p.id)} onChange={() => toggle(p.id)} />
-            {p.picture ? <img src={p.picture} alt="" referrerPolicy="no-referrer" loading="lazy" /> : <span className="av"><Icon name="facebook" /></span>}
-            <span>{p.name}{p.id === main && <small className="chip up">الرئيسية</small>}</span>
-          </label>
-        ))}
-        {!shown.length && <small className="hint">لا توجد صفحة بهذا الاسم.</small>}
-      </div>
-    </div>
-  );
-}
-
 function Composer({ admin, data, onDone }: { admin: string; data: ScheduleResponse; onDone: (d: ScheduleResponse) => void }) {
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
+  const [fbReel, setFbReel] = useState(true);
   const [plats, setPlats] = useState<SchedPlatform[]>(['telegram']);
   const [fbSel, setFbSel] = useState<string[]>(() => data.fbMain ? [data.fbMain] : []);
   const [when, setWhen] = useState(() => toLocal(Date.now() + 3600_000));
@@ -112,7 +87,7 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
       }
       const r = await fetch('/api/schedule', {
         method: 'POST', headers: { 'x-admin-key': admin, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'create', text, title, platforms: plats, media, fbPages: plats.includes('facebook') ? fbSel : undefined, at: now ? null : fromLocal(when) }),
+        body: JSON.stringify({ action: 'create', text, title, platforms: plats, media, fbPages: plats.includes('facebook') ? fbSel : undefined, fbReel, at: now ? null : fromLocal(when) }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'حدث خطأ');
@@ -146,7 +121,7 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
         })}
       </div>
 
-      {plats.includes('facebook') && data.fbPages.length > 1 && <PagePicker pages={data.fbPages} main={data.fbMain} sel={fbSel} setSel={setFbSel} />}
+      {plats.includes('facebook') && data.fbPages.length > 1 && <PagePick label="صفحات فيسبوك للنشر" pages={data.fbPages} main={data.fbMain} sel={fbSel} setSel={setFbSel} />}
 
       <div className="lbl2">صورة أو فيديو (اختياري)</div>
       {file ? (
@@ -162,6 +137,15 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
           <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" onChange={e => pick(e.target.files?.[0])} />
         </label>
       )}
+
+      {plats.includes('facebook') && file?.type.startsWith('video/') && <>
+        <div className="lbl2">الفيديو على فيسبوك</div>
+        <div className="seg">
+          <button type="button" className={fbReel ? 'on' : ''} onClick={() => setFbReel(true)}><Icon name="short" />ريلز</button>
+          <button type="button" className={!fbReel ? 'on' : ''} onClick={() => setFbReel(false)}><Icon name="video" />فيديو عادي</button>
+        </div>
+        <p className="note" style={{ margin: 0 }}>{fbReel ? 'ريلز: فيديو عمودي (9:16) من 3 إلى 90 ثانية. في إنستغرام يُنشر الفيديو ريلز دائماً.' : 'فيديو عادي على الصفحة، بأي طول واتجاه.'}</p>
+      </>}
 
       <div className="lbl2">موعد النشر (بتوقيت ليبيا)</div>
       <div className="field"><Icon name="calendar" /><input type="datetime-local" value={when} min={toLocal(Date.now())} onChange={e => setWhen(e.target.value)} dir="ltr" /></div>
@@ -266,7 +250,7 @@ export function Schedule() {
           </ol>
           <button className="btn sec" onClick={async () => { setTg(null); try { setTg(await call(admin, { action: 'check-telegram' })); } catch (e) { setTg({ ok: false, message: (e as Error).message }); } }}><Icon name="shield" />فحص الاتصال</button>
           {tg && (tg.ok ? <div className="ok">{tg.message}</div> : <p className="err">{tg.message}</p>)}
-          <p className="note"><b>فيسبوك:</b> يحتاج رقم الصفحة ومفتاحها (Page Access Token) في الإعدادات بصلاحية pages_manage_posts. يقبل نصاً وحده، أو مع صورة أو فيديو.<br /><b>إنستغرام:</b> يحتاج مفتاح صفحة فيسبوك المربوطة بالحساب وصلاحية instagram_content_publish، وكل منشور لازم فيه صورة JPG أو فيديو.<br /><b>X:</b> يحتاج اشتراك X API مدفوع ومفاتيحه الأربعة في الإعدادات.<br /><b>يوتيوب:</b> يستخدم ربط القناة من قسم يوتيوب. يحتاج فيديو وعنواناً، والنص يصير الوصف. الحد 100 فيديو يومياً.</p>
+          <p className="note"><b>فيسبوك:</b> يحتاج رقم الصفحة ومفتاحها (Page Access Token) في الإعدادات بصلاحية pages_manage_posts. يقبل نصاً وحده، أو مع صورة، أو فيديو (ريلز أو فيديو عادي).<br /><b>إنستغرام:</b> يحتاج مفتاح صفحة فيسبوك المربوطة بالحساب وصلاحية instagram_content_publish، وكل منشور لازم فيه صورة JPG أو فيديو.<br /><b>X:</b> يحتاج اشتراك X API مدفوع ومفاتيحه الأربعة في الإعدادات.<br /><b>يوتيوب:</b> يستخدم ربط القناة من قسم يوتيوب. يحتاج فيديو وعنواناً، والنص يصير الوصف. الحد 100 فيديو يومياً.</p>
         </div>
       </div>
 
