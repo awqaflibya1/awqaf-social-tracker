@@ -29,7 +29,7 @@ export interface SettingsResponse { storage: boolean; secret: boolean; canSave: 
 export interface ChangeEntry { sha: string; author: string; date: string; subject: string; }
 
 // جدولة المنشورات
-export type SchedPlatform = 'telegram' | 'instagram' | 'x' | 'youtube';
+export type SchedPlatform = 'telegram' | 'facebook' | 'instagram' | 'x' | 'youtube';
 export interface SchedMedia { pathname: string; kind: 'photo' | 'video'; contentType: string; name: string; size: number; }
 export interface PublishResult { ok: boolean; error?: string; url?: string; pending?: string; at?: string; tries?: number; fatal?: boolean; }
 export interface ScheduledPost {
@@ -55,3 +55,10 @@ export interface LiveResponse {
   facebook: { ready: boolean; error: string | null };
   stream: LiveYtStream | null; current: LiveCurrent | null; warning?: string;
 }
+
+// فيسبوك وإنستغرام: المنشورات والتعليقات
+export type MetaPlatform = 'facebook' | 'instagram';
+export interface MetaPost { id: string; url: string; date: string | null; text: string; thumb: string | null; type: string; likes: number | null; comments: number | null; shares: number | null; saved: number | null; views: number | null; reach: number | null; }
+export interface MetaComment { id: string; author: string; text: string; likes: number; publishedAt: string | null; mine: boolean; }
+export interface MetaThread { id: string; postId: string; top: MetaComment; replyCount: number; canReply: boolean; replies: MetaComment[]; answered: boolean; }
+export interface MetaStatus { configured: boolean; name: string | null; username: string | null; error: string | null; }

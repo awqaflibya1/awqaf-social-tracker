@@ -1,6 +1,7 @@
 import { Icon } from '../Icon';
 import { Bars, Tile } from '../ui';
 import { YouTube } from './YouTube';
+import { Meta } from './Meta';
 import { avgOf, DAY, fmt, hourLbl, libyaDate, PCLS, PLAT, TICON, TYPE } from '@/lib/format';
 import { stats } from '@/lib/stats';
 import type { Account, DataResponse } from '@/lib/types';
@@ -41,6 +42,8 @@ export function StatsView({ data, collected, current, setCurrent }: { data: Data
         <Tile icon="percent" cls="gold" label="معدل التفاعل إلى المتابعين" value={engRate} />
       </div>}
       {acc.platform === 'youtube' && <YouTube />}
+      {acc.id === 'fb-main' && <Meta platform="facebook" />}
+      {acc.id === 'ig-main' && <Meta platform="instagram" />}
       <div className="card">
         <h3><span className="bubble"><Icon name="calendar" /></span>المنشورات يومياً · آخر 14 يوماً</h3>
         <div className="cols">

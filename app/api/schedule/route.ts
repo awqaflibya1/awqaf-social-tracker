@@ -8,7 +8,7 @@ import type { SchedPlatform, ScheduleResponse } from '@/lib/types';
 // GET: القائمة وجاهزية كل منصة. POST {action}: create | delete | retry | check-telegram.
 export const maxDuration = 300;
 const noStore = { 'cache-control': 'no-store' };
-const PLATS: SchedPlatform[] = ['telegram', 'youtube', 'instagram', 'x'];
+const PLATS: SchedPlatform[] = ['telegram', 'facebook', 'youtube', 'instagram', 'x'];
 const origin = (req: Request) => process.env.VERCEL_PROJECT_PRODUCTION_URL && process.env.VERCEL_ENV === 'production'
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : new URL(req.url).origin;
 

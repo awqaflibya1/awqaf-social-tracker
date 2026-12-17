@@ -225,3 +225,9 @@ nav.side button .pill.ig{color:#C13584}
 @keyframes livepulse{50%{opacity:.25}}
 .btn.danger{background:#c53434}.btn:disabled{opacity:.6;cursor:default}
 .note.warn{color:#a7830f}.okc{color:var(--up)}
+/* فيسبوك وإنستغرام: نفس تصميم قسم يوتيوب بألوان المنصة */
+.metasec.fb .thread.open{border-inline-start-color:var(--fb)}.metasec.ig .thread.open{border-inline-start-color:#C13584}
+.meta-post .thumb{aspect-ratio:1/1;width:110px}.meta-post .thumb .ph{display:grid;place-items:center;width:100%;height:100%;color:var(--muted)}
+.meta-post .ttl{white-space:pre-line;overflow-wrap:anywhere}
+@media(max-width:600px){.meta-post .thumb{width:92px}}
+.yt,.yt>*,.yt .list>*,.thread>*{min-width:0}.thread .on-video .lnk,.thread .on-video span{min-width:0;flex:0 1 auto}

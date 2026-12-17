@@ -11,7 +11,7 @@ type Settings = Record<string, string>;
 export const FIELDS = [
   { key: 'YOUTUBE_API_KEY', label: 'مفتاح YouTube Data API', hint: 'لعرض عدد مشتركي يوتيوب', secret: true },
   { key: 'FB_PAGE_ID', label: 'رقم صفحة فيسبوك (Page ID)', hint: 'رقم صفحة AwqafLibya', secret: false },
-  { key: 'FB_PAGE_TOKEN', label: 'مفتاح صفحة فيسبوك (Page Access Token)', hint: 'طويل الأمد، بصلاحية pages_read_engagement (وpublish_video للبث المباشر). يكفي أيضاً لإنستغرام إن كان حسابه مربوطاً بالصفحة (مع instagram_basic و instagram_manage_insights)', secret: true },
+  { key: 'FB_PAGE_TOKEN', label: 'مفتاح صفحة فيسبوك (Page Access Token)', hint: 'مفتاح الصفحة طويل الأمد (من me/accounts بمفتاح مستخدم ممدّد). للقراءة: pages_read_engagement و pages_read_user_content و read_insights. للنشر والرد: pages_manage_posts و pages_manage_engagement، وللبث publish_video. ويكفي لإنستغرام المربوط بالصفحة مع instagram_basic و instagram_manage_insights و instagram_content_publish و instagram_manage_comments', secret: true },
   { key: 'IG_USER_ID', label: 'رقم حساب إنستغرام (اختياري)', hint: 'يُكتشف تلقائياً من صفحة فيسبوك المربوطة. اكتبه فقط إن لم يُكتشف', secret: false },
   { key: 'IG_ACCESS_TOKEN', label: 'مفتاح إنستغرام المباشر (اختياري)', hint: 'فقط إن لم يكن الحساب مربوطاً بصفحة فيسبوك: Instagram Login بصلاحيات instagram_business_basic و instagram_business_manage_insights', secret: true },
   { key: 'TELEGRAM_BOT_TOKEN', label: 'مفتاح بوت تليجرام (للنشر)', hint: 'من @BotFather. أضف البوت مشرفاً في القناة بصلاحية نشر الرسائل', secret: true },

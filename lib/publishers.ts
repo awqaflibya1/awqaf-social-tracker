@@ -11,6 +11,7 @@ const GRAPH_V = () => process.env.FB_GRAPH_VERSION || 'v23.0';
 // ما الذي ينقص كل منصة حتى تنشر؟ null = جاهزة.
 export async function missingFor(k: SchedPlatform): Promise<string | null> {
   if (k === 'telegram') return (await getSetting('TELEGRAM_BOT_TOKEN')) ? null : 'أضف مفتاح بوت تليجرام من الإعدادات';
+  if (k === 'facebook') return (await getSetting('FB_PAGE_ID')) && (await getSetting('FB_PAGE_TOKEN')) ? null : 'أضف رقم صفحة فيسبوك ومفتاحها من الإعدادات';
   if (k === 'instagram') return (await getSetting('IG_ACCESS_TOKEN')) || (await getSetting('FB_PAGE_TOKEN')) ? null : 'يحتاج مفتاح صفحة فيسبوك المربوطة بإنستغرام';
   if (k === 'youtube') {
     if (!(await getSetting('GOOGLE_CLIENT_ID')) || !(await getSetting('GOOGLE_CLIENT_SECRET'))) return 'يحتاج Google Client ID و Secret في الإعدادات';
@@ -25,6 +26,7 @@ export async function publish(k: SchedPlatform, p: ScheduledPost, origin: string
   const miss = await missingFor(k);
   if (miss) return { ok: false, error: miss, fatal: true };
   if (k === 'telegram') return telegram(p);
+  if (k === 'facebook') return facebook(p, origin);
   if (k === 'instagram') return instagram(p, origin, pending);
   if (k === 'youtube') return youtube(p);
   return x(p);
@@ -93,8 +95,35 @@ export async function checkTelegram(): Promise<{ ok: boolean; message: string }>
   return { ok: false, message: `البوت @${me.result.username} ليس مشرفاً بصلاحية النشر في ${chat}` };
 }
 
+// ───────── فيسبوك: النشر على الصفحة بمفتاح الصفحة (pages_manage_posts) ─────────
+// نص فقط → /feed، صورة → /photos، فيديو → /videos. فيسبوك يسحب الملف من الرابط المؤقت الموقّع.
+async function facebook(p: ScheduledPost, origin: string): Promise<PublishResult> {
+  const pageId = (await getSetting('FB_PAGE_ID'))!, token = (await getSetting('FB_PAGE_TOKEN'))!;
+  const base = `https://graph.facebook.com/${GRAPH_V()}`;
+  const post = (path: string, params: Record<string, string>) =>
+    fetch(`${base}/${path}`, { method: 'POST', body: new URLSearchParams({ ...params, access_token: token }) }).then(r => r.json());
+  const text = p.text.trim();
+  let res: any;
+  if (p.media?.kind === 'video') {
+    const params: Record<string, string> = { file_url: mediaUrl(origin, p), description: text };
+    if (p.title?.trim()) params.title = p.title.trim();
+    res = await post(`${pageId}/videos`, params);
+  } else if (p.media) {
+    res = await post(`${pageId}/photos`, { url: mediaUrl(origin, p), caption: text });
+  } else {
+    if (!text) return { ok: false, error: 'لا يوجد نص ولا ملف', fatal: true };
+    res = await post(`${pageId}/feed`, { message: text });
+  }
+  if (res.error) return { ok: false, error: fbError(res.error), fatal: res.error.code === 200 || res.error.code === 190 };
+  const postId: string | undefined = res.post_id || res.id;
+  return { ok: true, url: postId ? `https://www.facebook.com/${postId}` : undefined };
+}
+const fbError = (e: { message?: string; code?: number }) =>
+  e.code === 190 ? 'مفتاح صفحة فيسبوك منتهي أو غير صحيح. ولّد مفتاحاً جديداً وضعه في الإعدادات' :
+  e.code === 200 || e.code === 10 ? 'مفتاح الصفحة لا يملك صلاحية النشر (pages_manage_posts)' : e.message || 'خطأ من فيسبوك';
+
 // ───────── إنستغرام: Graph API (Content Publishing) ─────────
-async function igTarget(): Promise<{ base: string; token: string; id: string }> {
+export async function igTarget(): Promise<{ base: string; token: string; id: string }> {
   const v = GRAPH_V();
   const igToken = await getSetting('IG_ACCESS_TOKEN');
   let id = await getSetting('IG_USER_ID');
