@@ -45,3 +45,13 @@ export interface YtVideo { id: string; title: string; publishedAt: string | null
 export interface YtComment { id: string; author: string; avatar: string | null; authorChannelId: string | null; text: string; likes: number; publishedAt: string | null; fromChannel: boolean; }
 export interface YtThread { id: string; videoId: string; top: YtComment; replyCount: number; canReply: boolean; replies: YtComment[]; answered: boolean; }
 export interface YtStatus { apiKey: boolean; client: boolean; connected: boolean; channelTitle: string | null; connectedAt: string | null; }
+
+// البث المباشر (lib/live.ts).
+export interface LiveYtStream { id: string; server: string; key: string; receiving: boolean; health: string | null; }
+export interface LivePlatform { id?: string; url?: string | null; server?: string; key?: string; state?: string | null; error?: string; }
+export interface LiveCurrent { title: string; startedAt: string; youtube?: LivePlatform; facebook?: LivePlatform; }
+export interface LiveResponse {
+  youtube: { ready: boolean; error: string | null };
+  facebook: { ready: boolean; error: string | null };
+  stream: LiveYtStream | null; current: LiveCurrent | null; warning?: string;
+}

@@ -23,11 +23,15 @@ function explain(j: any, fallback: string): string {
     uploadLimitExceeded: 'وصلت القناة لحد الرفع اليومي في يوتيوب. حاول غداً',
     youtubeSignupRequired: 'الحساب المربوط لا يملك قناة يوتيوب',
     processingFailure: 'رفض يوتيوب التعليق. جرّب نصاً آخر',
+    liveStreamingNotEnabled: 'البث المباشر غير مفعّل في القناة. فعّله من youtube.com/features (قد ينتظر يوتيوب 24 ساعة أول مرة)',
+    livePermissionBlocked: 'يوتيوب منع البث المباشر على هذه القناة حالياً. راجع youtube.com/features',
+    invalidTransition: 'لا يمكن تغيير حالة البث الآن. تأكد أن OBS يرسل الصورة',
+    redundantTransition: 'البث في هذه الحالة أصلاً',
   };
   return map[reason] || j?.error?.message || fallback;
 }
 
-async function yt(path: string, params: Record<string, string | undefined>, init?: RequestInit & { token?: string }) {
+export async function yt(path: string, params: Record<string, string | undefined>, init?: RequestInit & { token?: string }) {
   const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== '') as [string, string][]);
   const headers: Record<string, string> = { accept: 'application/json' };
   if (init?.token) headers.authorization = `Bearer ${init.token}`;
