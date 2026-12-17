@@ -70,7 +70,8 @@ export async function POST(req: Request) {
     const at = now ? new Date() : new Date(String(b.at));
     if (Number.isNaN(+at)) return fail('التاريخ غير صحيح');
     if (!now && +at < Date.now() - 5 * 60_000) return fail('الوقت المختار مضى');
-    await addPost({ text, title: platforms.includes('youtube') ? title : undefined, platforms, media, fbPages, at: at.toISOString() });
+    const fbReel = platforms.includes('facebook') && media?.kind === 'video' && b.fbReel !== false ? true : undefined;
+    await addPost({ text, title: platforms.includes('youtube') ? title : undefined, platforms, media, fbPages, fbReel, at: at.toISOString() });
     if (now) await runDue(origin(req));
   } else return fail('طلب غير معروف');
   return Response.json(await state(), { headers: noStore });

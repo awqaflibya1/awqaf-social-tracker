@@ -1,3 +1,4 @@
+import { IG_NOT_FOUND, linkedInstagram } from './instagram-link';
 import { getSetting } from './settings';
 import { pageToken } from './fbpages';
 import type { AccountResult, Post } from './types';
@@ -114,10 +115,8 @@ export async function collectInstagram(): Promise<AccountResult> {
     base = `https://graph.facebook.com/${v}`; token = mainToken;
     if (!id) {
       if (!pageId) return { skipped: 'أضف رقم صفحة فيسبوك أو رقم حساب إنستغرام من قسم الإعدادات' };
-      const pg = await (await fetch(`${base}/${pageId}?fields=instagram_business_account&access_token=${token}`)).json();
-      if (pg.error) return { error: pg.error.message };
-      id = pg.instagram_business_account?.id;
-      if (!id) return { skipped: 'حساب إنستغرام غير مربوط بصفحة فيسبوك. اربطه من إعدادات الصفحة أو أضف مفتاح إنستغرام المباشر' };
+      try { id = await linkedInstagram(base, pageId, token); }
+      catch (e) { const m = (e as Error).message; return m === IG_NOT_FOUND ? { skipped: m } : { error: m }; }
     }
   }
   const prof = await (await fetch(`${base}/${id}?fields=followers_count,follows_count,media_count&access_token=${token}`)).json();

@@ -4,6 +4,7 @@ import { get } from '@vercel/blob';
 import { createHmac, randomBytes } from 'node:crypto';
 import { getSetting } from './settings';
 import { listPages, pageToken } from './fbpages';
+import { linkedInstagram } from './instagram-link';
 import { uploadVideo, YtError } from './youtube';
 import type { PublishResult, SchedPlatform, ScheduledPost } from './types';
 
@@ -105,6 +106,7 @@ async function facebookPage(pageId: string, token: string, p: ScheduledPost, ori
     fetch(`${base}/${path}`, { method: 'POST', body: new URLSearchParams({ ...params, access_token: token }) }).then(r => r.json());
   const text = p.text.trim();
   let res: any;
+  if (p.media?.kind === 'video' && p.fbReel) return facebookReel(p, origin, pageId, token, base);
   if (p.media?.kind === 'video') {
     const params: Record<string, string> = { file_url: mediaUrl(origin, p), description: text };
     if (p.title?.trim()) params.title = p.title.trim();
@@ -118,6 +120,22 @@ async function facebookPage(pageId: string, token: string, p: ScheduledPost, ori
   if (res.error) return { ok: false, error: fbError(res.error), fatal: res.error.code === 200 || res.error.code === 190 };
   const postId: string | undefined = res.post_id || res.id;
   return { ok: true, url: postId ? `https://www.facebook.com/${postId}` : undefined };
+}
+
+// ريلز فيسبوك (Reels Publishing API): بدء الرفع، ثم يسحب فيسبوك الملف من الرابط المؤقت، ثم النشر.
+// الشروط: فيديو عمودي 9:16، من 3 إلى 90 ثانية. صلاحية pages_manage_posts نفسها.
+async function facebookReel(p: ScheduledPost, origin: string, pageId: string, token: string, base: string): Promise<{ ok: boolean; url?: string; error?: string; fatal?: boolean }> {
+  const call = (params: Record<string, string>) =>
+    fetch(`${base}/${pageId}/video_reels`, { method: 'POST', body: new URLSearchParams({ ...params, access_token: token }) }).then(r => r.json());
+  const start = await call({ upload_phase: 'start' });
+  if (start.error || !start.video_id) return { ok: false, error: fbError(start.error || {}), fatal: start.error?.code === 200 || start.error?.code === 190 };
+  const up = await fetch(`https://rupload.facebook.com/video-upload/${GRAPH_V()}/${start.video_id}`, {
+    method: 'POST', headers: { authorization: `OAuth ${token}`, file_url: mediaUrl(origin, p) },
+  }).then(r => r.json()).catch(() => ({ error: { message: 'تعذّر رفع الملف إلى فيسبوك' } }));
+  if (up.error || up.success === false) return { ok: false, error: fbError(up.error || { message: up.debug_info?.message }) };
+  const fin = await call({ upload_phase: 'finish', video_id: start.video_id, video_state: 'PUBLISHED', description: p.text.trim() });
+  if (fin.error || fin.success === false) return { ok: false, error: fbError(fin.error || {}) };
+  return { ok: true, url: `https://www.facebook.com/reel/${start.video_id}` };
 }
 
 async function facebook(p: ScheduledPost, origin: string, prev?: PublishResult): Promise<PublishResult> {
@@ -154,10 +172,7 @@ export async function igTarget(): Promise<{ base: string; token: string; id: str
   if (!id) {
     const pageId = await getSetting('FB_PAGE_ID');
     if (!pageId) throw new Error('أضف رقم صفحة فيسبوك من الإعدادات');
-    const pg = await (await fetch(`${base}/${pageId}?fields=instagram_business_account&access_token=${token}`)).json();
-    if (pg.error) throw new Error(pg.error.message);
-    id = pg.instagram_business_account?.id;
-    if (!id) throw new Error('حساب إنستغرام غير مربوط بصفحة فيسبوك');
+    id = await linkedInstagram(base, pageId, token);
   }
   return { base, token, id: id! };
 }

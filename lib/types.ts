@@ -37,6 +37,7 @@ export interface PublishResult { ok: boolean; error?: string; url?: string; pend
 export interface ScheduledPost {
   id: string; text: string; title?: string; platforms: SchedPlatform[]; at: string; media?: SchedMedia;
   fbPages?: string[]; // صفحات فيسبوك المختارة (الافتراضي: الرئيسية)
+  fbReel?: boolean; // الفيديو على فيسبوك يُنشر ريلز
   status: 'scheduled' | 'sending' | 'done' | 'partial' | 'failed';
   results: Partial<Record<SchedPlatform, PublishResult>>;
   createdAt: string; claimedAt?: string; doneAt?: string;

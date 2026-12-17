@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../Icon';
 import { AdminLogin, ADMIN_SKEY } from '../Admin';
+import { PagePick } from '../PagePick';
 import { Empty } from '../ui';
 import { dateTime, fmt, TYPE } from '@/lib/format';
 import type { FbPage, MetaComment, MetaPlatform, MetaPost, MetaStatus, MetaThread } from '@/lib/types';
@@ -43,14 +44,16 @@ export function Meta({ platform }: { platform: MetaPlatform }) {
   const [adminErr, setAdminErr] = useState('');
   // فيسبوك: كل الصفحات التي يديرها الحساب، والافتراضي الرئيسية.
   const [pages, setPages] = useState<FbPage[]>([]);
-  const [fbSel, setFbSel] = useState('');
+  const [main, setMain] = useState<string | null>(null);
   useEffect(() => { setAdmin(sessionStorage.getItem(ADMIN_SKEY)); }, []);
   useEffect(() => {
     if (platform !== 'facebook') return;
     get<{ pages: FbPage[]; main: string | null }>({ platform, view: 'pages' })
-      .then(j => { setPages(j.pages); setFbSel(s => s || j.main || ''); }).catch(() => {});
+      .then(j => { setPages(j.pages); setMain(j.main); }).catch(() => {});
   }, [platform]);
-  const fbPage = platform === 'facebook' && fbSel ? fbSel : undefined;
+  // الإحصاءات والتعليقات لصفحة الأوقاف الرئيسية فقط؛ الصفحات الأخرى للنشر وإعادة النشر.
+  const fbPage = undefined;
+  const others = pages.filter(p => p.id !== main);
 
   const more = useCallback(async (page?: string) => {
     setBusy(true); setErr('');
@@ -71,19 +74,20 @@ export function Meta({ platform }: { platform: MetaPlatform }) {
       throw e;
     }
   };
+  const share = async (url: string, ids: string[], text: string): Promise<ShareResult[] | null> => {
+    if (!admin) { setAskAdmin(true); setAdminErr(''); return null; }
+    try { return (await post<{ results: ShareResult[] }>(admin, { platform, action: 'share', url, pages: ids, text })).results; }
+    catch (e) {
+      if ((e as { admin?: boolean }).admin) { setAdmin(null); setAskAdmin(true); setAdminErr('مفتاح الأدمن غير صحيح'); return null; }
+      throw e;
+    }
+  };
   const ctx: Ctx = { platform, fbPage, who: n.who, sendReply };
+  const shareCtx = platform === 'facebook' && others.length ? { pages: others, share } : undefined;
 
   return (
     <div className={`yt metasec ${n.cls}`}>
       <h3 className="yt-head"><span className={`bubble ${n.cls}`}><Icon name={platform} /></span>{n.items}</h3>
-      {platform === 'facebook' && pages.length > 1 && (
-        <div className="meta-page"><Icon name="facebook" /><b>الصفحة:</b>
-          <select value={fbSel} onChange={e => setFbSel(e.target.value)}>
-            {pages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          <small className="hint">{pages.length} صفحة</small>
-        </div>
-      )}
       {st && !st.configured && <div className="yt-conn"><Icon name="lock" /><span>{st.error || 'أضف مفتاح فيسبوك من قسم الإعدادات'}</span></div>}
       {st?.configured && (
         <div className="yt-conn ok"><Icon name="check" /><span>متصل {platform === 'instagram' && st.username ? `بالحساب @${st.username}` : st.name ? `بالصفحة «${st.name}»` : ''}. الرد على التعليقات للأدمن فقط، ويُنشر باسم {n.who}.</span></div>
@@ -108,7 +112,7 @@ export function Meta({ platform }: { platform: MetaPlatform }) {
           {err && <div className="banner"><Icon name="alert" /><div>{err}</div></div>}
           {tab === 'posts' ? (
             <div className="list">
-              {posts?.items.map(p => <PostItem key={p.id} p={p} onOpen={() => { setOpen(p); scrollTo({ top: 0, behavior: 'smooth' }); }} />)}
+              {posts?.items.map(p => <PostItem key={p.id} p={p} share={shareCtx} onOpen={() => { setOpen(p); scrollTo({ top: 0, behavior: 'smooth' }); }} />)}
               {posts && !posts.items.length && <Empty>لا توجد منشورات.</Empty>}
               {!posts && busy && <Empty>جارٍ التحميل…</Empty>}
               {posts?.next && <button className="btn sec" disabled={busy} onClick={() => more(posts.next!)}><Icon name="down" />{busy ? 'جارٍ التحميل…' : 'منشورات أقدم'}</button>}
@@ -125,7 +129,11 @@ export function Meta({ platform }: { platform: MetaPlatform }) {
   );
 }
 
-function PostItem({ p, onOpen }: { p: MetaPost; onOpen?: () => void }) {
+type ShareResult = { id: string; ok: boolean; url?: string; error?: string };
+type ShareCtx = { pages: FbPage[]; share: (url: string, ids: string[], text: string) => Promise<ShareResult[] | null> };
+
+function PostItem({ p, onOpen, share }: { p: MetaPost; onOpen?: () => void; share?: ShareCtx }) {
+  const [box, setBox] = useState(false);
   return (
     <div className="item yt-video meta-post">
       <a className="thumb" href={p.url} target="_blank" rel="noopener">
@@ -147,7 +155,40 @@ function PostItem({ p, onOpen }: { p: MetaPost; onOpen?: () => void }) {
       <div className="yt-acts">
         <a className="btn sec" href={p.url} target="_blank" rel="noopener"><Icon name="ext" />فتح</a>
         {onOpen && <button className="btn sec" onClick={onOpen} disabled={p.comments === 0}><Icon name="comment" />التعليقات</button>}
+        {share && <button className="btn sec" onClick={() => setBox(b => !b)}><Icon name="share" />إعادة نشر</button>}
       </div>
+      {share && box && <SharePanel url={p.url} ctx={share} onClose={() => setBox(false)} />}
+    </div>
+  );
+}
+
+// إعادة نشر منشور صفحة الأوقاف على الصفحات الأخرى (مشاركة برابط المنشور).
+function SharePanel({ url, ctx, onClose }: { url: string; ctx: ShareCtx; onClose: () => void }) {
+  const [sel, setSel] = useState<string[]>([]);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [res, setRes] = useState<ShareResult[] | null>(null);
+  const name = (id: string) => ctx.pages.find(p => p.id === id)?.name || id;
+  const go = async () => {
+    if (!confirm(`نشر هذا المنشور الآن على ${sel.length} صفحة؟`)) return;
+    setBusy(true); setErr('');
+    try { const r = await ctx.share(url, sel, text); if (r) setRes(r); }
+    catch (e) { setErr((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="compose reply share-box">
+      <PagePick label="إعادة النشر على صفحات أخرى" pages={ctx.pages} sel={sel} setSel={setSel} />
+      <textarea rows={2} placeholder="نص يظهر فوق المشاركة (اختياري)" value={text} onChange={e => setText(e.target.value)} />
+      <div className="row">
+        <button className="btn" disabled={busy || !sel.length} onClick={go}><Icon name="share" />{busy ? 'جارٍ النشر…' : `نشر على ${sel.length} صفحة`}</button>
+        <button className="btn sec" disabled={busy} onClick={onClose}>إغلاق</button>
+      </div>
+      {res && <div className="share-res">{res.map(r => r.ok
+        ? <span key={r.id} className="chip up">{name(r.id)} ✓{r.url && <a href={r.url} target="_blank" rel="noopener"><Icon name="ext" /></a>}</span>
+        : <small key={r.id} className="err">{name(r.id)}: {r.error}</small>)}</div>}
+      {err && <p className="err">{err}</p>}
     </div>
   );
 }
