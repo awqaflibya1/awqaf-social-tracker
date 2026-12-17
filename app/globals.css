@@ -211,3 +211,17 @@ nav.side button .pill.ig{color:#C13584}
 #login .legal-links a{color:var(--muted)}
 .yt-acts{display:flex;gap:8px;flex-wrap:wrap}.yt-acts .btn{text-decoration:none}
 @media(max-width:600px){.yt-acts{width:100%}.yt-acts .btn{flex:1}}
+
+/* ───── البث المباشر ───── */
+.live-copy{display:grid;gap:4px;margin-top:8px}.live-copy small{font-size:11.5px;font-weight:700;color:var(--muted)}
+.live-copy .field{padding-inline-end:6px}.live-copy input{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.iconbtn.sm{width:32px;height:32px;border-radius:10px;background:#f0f2f1;color:var(--muted);flex:none}.iconbtn.sm svg.i{width:16px;height:16px}
+.field select{flex:1;border:0;outline:0;padding:12px 0;font:inherit;background:none;min-width:0}
+.live-plat{display:grid;gap:6px;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px}
+.live-plat .h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.live-plat .h b{flex:1}
+.live-plat .bubble{width:32px;height:32px;border-radius:10px}.live-plat a.chip{text-decoration:none}
+.chip.live-red{background:#fdeaea;color:#c53434}.chip.live-gold{background:#fbf3dc;color:#a7830f}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:#e02424;animation:livepulse 1.2s ease-in-out infinite}
+@keyframes livepulse{50%{opacity:.25}}
+.btn.danger{background:#c53434}.btn:disabled{opacity:.6;cursor:default}
+.note.warn{color:#a7830f}.okc{color:var(--up)}
