@@ -24,6 +24,7 @@ export default function Privacy() {
         <ul>
           <li><b>بيانات عامة لحسابات الهيئة</b>: أعداد المتابعين والمشتركين، وعدد المشاهدات والتفاعل على منشورات الهيئة وفيديوهاتها، كما تظهر علناً على تليجرام ويوتيوب وفيسبوك وإنستغرام وX.</li>
           <li><b>بيانات يوتيوب عبر حساب جوجل</b>: عندما يربط مسؤول الهيئة قناة يوتيوب الرسمية باللوحة، نقرأ قائمة فيديوهات القناة وإحصاءاتها، والتعليقات المنشورة عليها (اسم المعلّق العام وصورته ونص التعليق كما يعرضها يوتيوب).</li>
+          <li><b>بيانات فيسبوك وإنستغرام عبر مفتاح صفحة الهيئة</b>: منشورات صفحة الهيئة وحسابها على إنستغرام وإحصاءاتها، والتعليقات عليها (اسم المعلّق العام أو اسم المستخدم ونص التعليق كما تعرضها Meta). لا تُحفظ التعليقات، بل تُعرض عند فتحها فقط.</li>
           <li><b>محتوى ينشئه موظفو الهيئة</b>: نصوص المنشورات المجدولة والصور والفيديوهات المرفوعة للنشر، والردود التي يكتبونها على التعليقات.</li>
           <li><b>مفاتيح الربط</b>: مفاتيح واجهات المنصات، ومفتاح التحديث (refresh token) الذي يمنحه جوجل عند ربط القناة.</li>
         </ul>
@@ -90,6 +91,7 @@ export default function Privacy() {
         <ul>
           <li><b>Public data of the Authority&rsquo;s accounts</b>: follower/subscriber counts, views and engagement on the Authority&rsquo;s own posts and videos, as publicly shown on Telegram, YouTube, Facebook, Instagram and X.</li>
           <li><b>YouTube data via Google sign-in</b>: when an Authority administrator connects the official YouTube channel, we read the channel&rsquo;s video list and statistics, and the comments posted on those videos (the commenter&rsquo;s public display name, avatar and comment text, as YouTube shows them).</li>
+          <li><b>Facebook and Instagram data via the Authority&rsquo;s Page token</b>: posts of the Authority&rsquo;s Page and Instagram account with their insights, and the comments on them (the commenter&rsquo;s public name or username and comment text, as Meta shows them). Comments are not stored; they are shown only when opened.</li>
           <li><b>Content created by staff</b>: scheduled post text, images and videos uploaded for publishing, and replies staff write to comments.</li>
           <li><b>Connection credentials</b>: platform API keys and the OAuth refresh token Google issues when the channel is connected.</li>
         </ul>

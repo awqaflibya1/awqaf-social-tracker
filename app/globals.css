@@ -211,3 +211,9 @@ nav.side button .pill.ig{color:#C13584}
 #login .legal-links a{color:var(--muted)}
 .yt-acts{display:flex;gap:8px;flex-wrap:wrap}.yt-acts .btn{text-decoration:none}
 @media(max-width:600px){.yt-acts{width:100%}.yt-acts .btn{flex:1}}
+/* فيسبوك وإنستغرام: نفس تصميم قسم يوتيوب بألوان المنصة */
+.metasec.fb .thread.open{border-inline-start-color:var(--fb)}.metasec.ig .thread.open{border-inline-start-color:#C13584}
+.meta-post .thumb{aspect-ratio:1/1;width:110px}.meta-post .thumb .ph{display:grid;place-items:center;width:100%;height:100%;color:var(--muted)}
+.meta-post .ttl{white-space:pre-line;overflow-wrap:anywhere}
+@media(max-width:600px){.meta-post .thumb{width:92px}}
+.yt,.yt>*,.yt .list>*,.thread>*{min-width:0}.thread .on-video .lnk,.thread .on-video span{min-width:0;flex:0 1 auto}

@@ -7,7 +7,7 @@ export const ORG_EN = 'General Authority of Awqaf and Islamic Affairs (Libya)';
 export const APP_AR = 'اللوحة الإعلامية للهيئة العامة للأوقاف والشؤون الإسلامية';
 export const APP_EN = 'Awqaf Media Dashboard';
 export const SITE = 'https://awqaf-social-tracker.vercel.app';
-export const UPDATED_AR = '14 ديسمبر 2026', UPDATED_EN = 'December 14, 2026';
+export const UPDATED_AR = '17 ديسمبر 2026', UPDATED_EN = 'December 17, 2026';
 
 export function LegalPage({ title, titleEn, children }: { title: string; titleEn: string; children: React.ReactNode }) {
   return (
