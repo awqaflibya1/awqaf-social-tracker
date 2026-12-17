@@ -37,8 +37,10 @@ export default function Privacy() {
           <li>قراءة التعليقات على فيديوهات القناة وعرضها لفريق الإعلام.</li>
           <li>نشر رد باسم القناة على تعليق، فقط عندما يكتبه موظف مخوّل ويضغط «إرسال».</li>
           <li>رفع فيديو جدوله موظف مخوّل على القناة في الموعد الذي حدده.</li>
+          <li>إنشاء بث مباشر على القناة وإنهاؤه، عندما يطلبه موظف مخوّل من قسم البث المباشر.</li>
         </ul>
         <p>لا تنشر اللوحة ولا تحذف ولا تعدّل أي شيء على القناة من تلقاء نفسها، بل بطلب صريح من موظف مخوّل فقط.</p>
+        <p>وبالمثل على فيسبوك وإنستغرام: تستخدم اللوحة مفتاح صفحة الهيئة فقط لعرض المنشورات وإحصاءاتها وتعليقاتها، ولنشر منشور مجدول أو رد على تعليق عندما يطلب ذلك موظف مخوّل.</p>
 
         <h3>3. الالتزام بسياسة جوجل (الاستخدام المحدود)</h3>
         <p>
@@ -103,9 +105,11 @@ export default function Privacy() {
           <li>display the channel&rsquo;s videos and statistics inside the Dashboard;</li>
           <li>read comments on the channel&rsquo;s videos and show them to the media team;</li>
           <li>post a reply as the channel to a comment, only when an authorized staff member writes it and presses &ldquo;Send&rdquo;;</li>
-          <li>upload a video that an authorized staff member scheduled, at the time they chose.</li>
+          <li>upload a video that an authorized staff member scheduled, at the time they chose;</li>
+          <li>create and end a live broadcast on the channel, when an authorized staff member requests it from the Live section.</li>
         </ul>
         <p>The Dashboard never posts, deletes or modifies anything on the channel on its own; every write action is an explicit request by an authorized staff member.</p>
+        <p>Likewise on Facebook and Instagram: the Dashboard uses the Authority&rsquo;s Page token only to show posts, their insights and comments, and to publish a scheduled post or a reply to a comment when an authorized staff member requests it.</p>
 
         <h3>3. Google API Services User Data Policy (Limited Use)</h3>
         <p>
