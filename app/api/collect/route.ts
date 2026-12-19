@@ -1,5 +1,7 @@
 import { runCollection } from '@/lib/run';
-import { saveSnapshot, hasStore } from '@/lib/store';
+import { saveSnapshot, hasStore, loadSnapshot } from '@/lib/store';
+import { notifyGroup } from '@/lib/bridge';
+import { dailyDigest } from '@/lib/botText';
 import { authorized } from '@/lib/auth';
 import { canStore, getSetting } from '@/lib/settings';
 import { refreshPages } from '@/lib/fbpages';
@@ -11,6 +13,12 @@ export async function GET(req: Request) {
   const pages = canStore() && (await getSetting('FB_USER_TOKEN')) ? await refreshPages().catch(e => ({ error: String(e) })) : null;
   const snap = await runCollection();
   const saved = hasStore() ? (await saveSnapshot(snap), true) : false;
+  // الملخص اليومي في مجموعة بوت تليجرام: من الجمع اليومي التلقائي فقط، لا من التشغيل اليدوي.
+  const fromCron = !!process.env.CRON_SECRET && req.headers.get('authorization') === `Bearer ${process.env.CRON_SECRET}`;
+  if (fromCron && saved) {
+    const y = new Date(Date.parse(`${snap.date}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+    await notifyGroup(dailyDigest(snap, await loadSnapshot(y))).catch(() => {});
+  }
   const summary = Object.fromEntries(Object.entries(snap.accounts).map(([k, v]) => [k, v.error || v.skipped || { followers: v.followers, posts: v.posts?.length }]));
   return Response.json({ ok: true, saved, date: snap.date, summary, pages }, { headers: { 'cache-control': 'no-store' } });
 }

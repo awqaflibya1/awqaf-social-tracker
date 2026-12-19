@@ -30,7 +30,11 @@ export interface ChangeEntry { sha: string; author: string; date: string; subjec
 
 // جدولة المنشورات
 export type SchedPlatform = 'telegram' | 'facebook' | 'instagram' | 'x' | 'youtube';
-export interface SchedMedia { pathname: string; kind: 'photo' | 'video'; contentType: string; name: string; size: number; }
+export interface SchedMedia { pathname: string; kind: 'photo' | 'video'; contentType: string; name: string; size: number;
+  source?: 'bridge';  // الملف محفوظ على خادم البوت (فيديو أُرسل للبوت، حتى 2 جيجا) وليس في Blob
+  bridgeId?: string;  // معرّف الملف على خادم البوت
+  tgFileId?: string;  // معرّف الملف في تليجرام: يُعاد نشره في القناة فوراً بدون رفع
+}
 export interface PublishResult { ok: boolean; error?: string; url?: string; pending?: string; at?: string; tries?: number; fatal?: boolean;
   pages?: Record<string, { ok: boolean; url?: string; error?: string }>; // نتيجة كل صفحة فيسبوك
 }
@@ -38,11 +42,14 @@ export interface ScheduledPost {
   id: string; text: string; title?: string; platforms: SchedPlatform[]; at: string; media?: SchedMedia;
   fbPages?: string[]; // صفحات فيسبوك المختارة (الافتراضي: الرئيسية)
   fbReel?: boolean; // الفيديو على فيسبوك يُنشر ريلز
-  status: 'scheduled' | 'sending' | 'done' | 'partial' | 'failed';
+  status: 'draft' | 'scheduled' | 'sending' | 'done' | 'partial' | 'failed'; // draft: فيديو وصل من بوت تليجرام ولم يُحدد نشره بعد
+  from?: string; // من أرسل الفيديو للبوت
   results: Partial<Record<SchedPlatform, PublishResult>>;
   createdAt: string; claimedAt?: string; doneAt?: string;
 }
-export interface ScheduleResponse { posts: ScheduledPost[]; missing: Record<SchedPlatform, string | null>; storage: boolean; fbPages: FbPage[]; fbMain: string | null; }
+export interface ScheduleResponse { posts: ScheduledPost[]; missing: Record<SchedPlatform, string | null>; storage: boolean; fbPages: FbPage[]; fbMain: string | null;
+  bridge: boolean; group: boolean; // خادم البوت (ملفات حتى 2 جيجا) ومجموعة البوت مضبوطان
+}
 
 // يوتيوب: الفيديوهات والتعليقات
 export interface YtVideo { id: string; title: string; publishedAt: string | null; thumb: string | null; duration: string | null; hd: boolean; height: number | null; views: number | null; likes: number | null; comments: number | null; }

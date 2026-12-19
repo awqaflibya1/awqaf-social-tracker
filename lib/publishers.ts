@@ -7,13 +7,14 @@ import { listPages, pageToken } from './fbpages';
 import { linkedInstagram } from './instagram-link';
 import { directMediaUrl } from './media-link';
 import { startUpload, uploadChunks, YtError } from './youtube';
+import { bridge, bridgeConf, bridgeMediaUrl, tgCall } from './bridge';
 import type { PublishResult, SchedPlatform, ScheduledPost } from './types';
 
 const GRAPH_V = () => process.env.FB_GRAPH_VERSION || 'v23.0';
 
 // ما الذي ينقص كل منصة حتى تنشر؟ null = جاهزة.
 export async function missingFor(k: SchedPlatform): Promise<string | null> {
-  if (k === 'telegram') return (await getSetting('TELEGRAM_BOT_TOKEN')) ? null : 'أضف مفتاح بوت تليجرام من الإعدادات';
+  if (k === 'telegram') return (await bridgeConf()) || (await getSetting('TELEGRAM_BOT_TOKEN')) ? null : 'أضف مفتاح بوت تليجرام من الإعدادات';
   if (k === 'facebook') return (await getSetting('FB_PAGE_ID')) && (await pageToken()) ? null : 'أضف رقم صفحة فيسبوك ومفتاحها (أو توكن المستخدم الممدّد) من الإعدادات';
   if (k === 'instagram') return (await getSetting('IG_ACCESS_TOKEN')) || (await pageToken()) ? null : 'يحتاج مفتاح صفحة فيسبوك المربوطة بإنستغرام';
   if (k === 'youtube') {
@@ -28,7 +29,7 @@ export async function missingFor(k: SchedPlatform): Promise<string | null> {
 export async function publish(k: SchedPlatform, p: ScheduledPost, origin: string, pending?: string, prev?: PublishResult): Promise<PublishResult> {
   const miss = await missingFor(k);
   if (miss) return { ok: false, error: miss, fatal: true };
-  if (k === 'telegram') return telegram(p);
+  if (k === 'telegram') return telegram(p, origin, pending);
   if (k === 'facebook') return facebook(p, origin, prev);
   if (k === 'instagram') return instagram(p, origin, pending);
   if (k === 'youtube') return youtube(p, pending);
@@ -45,23 +46,44 @@ async function mediaBlob(p: ScheduledPost): Promise<Blob> {
 export function signMedia(id: string, exp: number) {
   return createHmac('sha256', process.env.SETTINGS_SECRET || process.env.ADMIN_KEY || '').update(`${id}.${exp}`).digest('base64url');
 }
-// الأفضل رابط Blob مباشر (بلا حدّ حجم من جهتنا)، وإلا فرابط اللوحة الموقّع الذي يمرّر الملف.
+// الفيديو الذي وصل من بوت تليجرام محفوظ على خادم البوت، فرابطه من هناك.
+// غير ذلك: الأفضل رابط Blob مباشر (بلا حدّ حجم من جهتنا)، وإلا فرابط اللوحة الموقّع الذي يمرّر الملف.
 const mediaUrl = async (origin: string, p: ScheduledPost) => {
+  if (p.media?.source === 'bridge') return bridgeMediaUrl(p.media);
   const direct = await directMediaUrl(p.media!.pathname);
   if (direct) return direct;
   const exp = Date.now() + 6 * 3600_000;
   return `${origin}/api/schedule/media/${p.id}?exp=${exp}&sig=${signMedia(p.id, exp)}`;
 };
 
+// متابعة مهمة طويلة على خادم البوت (رفع فيديو كبير). ترجع null إن لم تنتهِ بعد.
+type Job = { state: 'running' | 'done' | 'error'; result?: { url?: string; id?: string }; error?: string };
+async function jobResult(id: string): Promise<PublishResult> {
+  const j = await bridge<Job>(`/jobs/${encodeURIComponent(id)}`).catch(e => ({ state: 'error', error: (e as Error).message } as Job));
+  if (j.state === 'running') return { ok: false, pending: id };
+  if (j.state === 'done') return { ok: true, url: j.result?.url };
+  return { ok: false, error: j.error || 'فشلت المهمة على خادم البوت' };
+}
+
 // ───────── تليجرام: بوت مشرف في القناة ─────────
-async function telegram(p: ScheduledPost): Promise<PublishResult> {
-  const token = await getSetting('TELEGRAM_BOT_TOKEN');
+async function telegram(p: ScheduledPost, origin: string, pending?: string): Promise<PublishResult> {
   const chat = (await getSetting('TELEGRAM_CHAT_ID')) || '@awqaflibya';
-  const api = (m: string, body: FormData | object) => fetch(`https://api.telegram.org/bot${token}/${m}`, body instanceof FormData
-    ? { method: 'POST', body } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
   const text = p.text.trim();
+  const viaBridge = !!(await bridgeConf());
+  // مع خادم البوت: الملفات ترسل كمهمة في الخلفية (حتى 2 جيجا)، والنتيجة تُقرأ في الدورة التالية.
+  if (viaBridge && pending) return jobResult(pending);
+  if (viaBridge && p.media) {
+    const m = p.media;
+    const job = await bridge<{ id: string }>('/jobs', {
+      type: 'telegram', chat, text, kind: m.kind, name: m.name,
+      fileId: m.tgFileId, bridgeId: m.source === 'bridge' ? m.bridgeId : undefined,
+      url: m.source === 'bridge' ? undefined : await mediaUrl(origin, p),
+    });
+    return { ok: false, pending: job.id };
+  }
   let res: any;
   if (p.media) {
+    const token = await getSetting('TELEGRAM_BOT_TOKEN');
     const fd = new FormData();
     const field = p.media.kind === 'video' ? 'video' : 'photo';
     fd.set('chat_id', chat);
@@ -69,11 +91,11 @@ async function telegram(p: ScheduledPost): Promise<PublishResult> {
     if (p.media.kind === 'video') fd.set('supports_streaming', 'true');
     const captionFits = text.length <= 1024;
     if (text && captionFits) fd.set('caption', text);
-    res = await api(p.media.kind === 'video' ? 'sendVideo' : 'sendPhoto', fd);
-    if (res.ok && text && !captionFits) res = await api('sendMessage', { chat_id: chat, text });
+    res = await fetch(`https://api.telegram.org/bot${token}/${p.media.kind === 'video' ? 'sendVideo' : 'sendPhoto'}`, { method: 'POST', body: fd }).then(r => r.json());
+    if (res.ok && text && !captionFits) res = await tgCall('sendMessage', { chat_id: chat, text });
   } else {
     if (!text) return { ok: false, error: 'لا يوجد نص ولا ملف' };
-    res = await api('sendMessage', { chat_id: chat, text });
+    res = await tgCall('sendMessage', { chat_id: chat, text });
   }
   if (!res.ok) return { ok: false, error: tgError(res.description) };
   const m = res.result;
@@ -83,22 +105,29 @@ const tgError = (d = '') =>
   /chat not found/i.test(d) ? 'القناة غير موجودة. تأكد من معرّف القناة في الإعدادات' :
   /not enough rights|administrator|member/i.test(d) ? 'البوت ليس مشرفاً في القناة أو لا يملك صلاحية النشر' :
   /unauthorized/i.test(d) ? 'مفتاح البوت غير صحيح' :
-  /too big|too large/i.test(d) ? 'الملف أكبر من حد تليجرام للبوتات (50 ميغابايت)' : d || 'خطأ من تليجرام';
+  /too big|too large/i.test(d) ? 'الملف أكبر من حد تليجرام للبوتات (50 ميغابايت بدون خادم البوت، 2 جيجا معه)' : d || 'خطأ من تليجرام';
 
 // فحص اتصال البوت والقناة (يُستدعى من زر "فحص الاتصال").
 export async function checkTelegram(): Promise<{ ok: boolean; message: string }> {
-  const token = await getSetting('TELEGRAM_BOT_TOKEN');
-  if (!token) return { ok: false, message: 'أضف مفتاح البوت من الإعدادات أولاً' };
+  const viaBridge = !!(await bridgeConf());
+  if (!viaBridge && !(await getSetting('TELEGRAM_BOT_TOKEN'))) return { ok: false, message: 'أضف مفتاح البوت من الإعدادات أولاً' };
   const chat = (await getSetting('TELEGRAM_CHAT_ID')) || '@awqaflibya';
-  const call = (m: string, q = '') => fetch(`https://api.telegram.org/bot${token}/${m}${q}`).then(r => r.json());
-  const me = await call('getMe');
+  const group = await getSetting('TELEGRAM_GROUP_ID');
+  let me: any;
+  try { me = await tgCall('getMe', {}); } catch (e) { return { ok: false, message: (e as Error).message }; }
   if (!me.ok) return { ok: false, message: tgError(me.description) };
-  const mem = await call('getChatMember', `?chat_id=${encodeURIComponent(chat)}&user_id=${me.result.id}`);
+  const via = viaBridge ? ' (عبر خادم البوت، ملفات حتى 2 جيجا)' : '';
+  const mem = await tgCall('getChatMember', { chat_id: chat, user_id: me.result.id });
   if (!mem.ok) return { ok: false, message: tgError(mem.description) };
   const st = mem.result;
-  if (st.status === 'creator' || (st.status === 'administrator' && st.can_post_messages !== false))
-    return { ok: true, message: `البوت @${me.result.username} مشرف في ${chat} ويقدر ينشر.` };
-  return { ok: false, message: `البوت @${me.result.username} ليس مشرفاً بصلاحية النشر في ${chat}` };
+  if (!(st.status === 'creator' || (st.status === 'administrator' && st.can_post_messages !== false)))
+    return { ok: false, message: `البوت @${me.result.username} ليس مشرفاً بصلاحية النشر في ${chat}` };
+  let extra = '';
+  if (group) {
+    const g = await tgCall('getChatMember', { chat_id: group, user_id: me.result.id });
+    extra = g.ok && ['administrator', 'member', 'creator'].includes(g.result.status) ? ' وهو موجود في مجموعة البوت.' : ' لكنه ليس في مجموعة البوت المضبوطة، تأكد من رقمها.';
+  }
+  return { ok: !extra.includes('ليس'), message: `البوت @${me.result.username} مشرف في ${chat} ويقدر ينشر${via}.${extra}` };
 }
 
 // ───────── فيسبوك: النشر على صفحة أو أكثر بمفتاح كل صفحة (pages_manage_posts) ─────────
@@ -253,6 +282,17 @@ async function x(p: ScheduledPost): Promise<PublishResult> {
 async function youtube(p: ScheduledPost, pending?: string): Promise<PublishResult> {
   if (p.media?.kind !== 'video') return { ok: false, error: 'يوتيوب يحتاج فيديو مرفقاً', fatal: true };
   if (!p.title?.trim()) return { ok: false, error: 'عنوان الفيديو مطلوب ليوتيوب', fatal: true };
+  // فيديو على خادم البوت: اللوحة تفتح جلسة الرفع، والخادم يرفع الملف إليها مباشرة.
+  if (p.media.source === 'bridge') {
+    if (pending) return jobResult(pending);
+    try {
+      const uploadUrl = await startUpload({ title: p.title.trim(), description: p.text, contentType: p.media.contentType, size: p.media.size });
+      const job = await bridge<{ id: string }>('/jobs', { type: 'youtube', uploadUrl, bridgeId: p.media.bridgeId, contentType: p.media.contentType });
+      return { ok: false, pending: job.id };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message, fatal: e instanceof YtError && e.status === 409 };
+    }
+  }
   const m = p.media;
   const deadline = Date.now() + 200_000; // نترك وقتاً لباقي المنصات ولحفظ النتيجة ضمن 300 ثانية
   const direct = await directMediaUrl(m.pathname);
