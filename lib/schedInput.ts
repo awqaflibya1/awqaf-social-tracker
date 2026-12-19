@@ -6,7 +6,7 @@ import { listChannels } from './tgchannels';
 import type { SchedMedia, SchedPlatform, ScheduledPost } from './types';
 
 export const PLATS: SchedPlatform[] = ['telegram', 'facebook', 'youtube', 'instagram', 'x'];
-type Built = Pick<ScheduledPost, 'text' | 'platforms' | 'at'> & Partial<Pick<ScheduledPost, 'title' | 'fbPages' | 'fbReel' | 'tgChats'>>;
+type Built = Pick<ScheduledPost, 'text' | 'platforms' | 'at'> & Partial<Pick<ScheduledPost, 'title' | 'fbPages' | 'fbReel' | 'tgChats' | 'ytPlaylists'>>;
 
 export async function buildPost(b: Record<string, unknown>, media: SchedMedia | undefined): Promise<{ error: string } | { post: Built; now: boolean }> {
   const text = String(b.text || '').trim();
@@ -43,6 +43,9 @@ export async function buildPost(b: Record<string, unknown>, media: SchedMedia | 
     if (title.length > 100) return fail('عنوان يوتيوب لا يتجاوز 100 حرف');
     if (text.length > 5000) return fail('وصف يوتيوب لا يتجاوز 5000 حرف');
   }
+  // قوائم التشغيل: أرقام قوائم يوتيوب (PL…) يختارها المستخدم من قوائم القناة.
+  const ytPlaylists = platforms.includes('youtube') && Array.isArray(b.ytPlaylists)
+    ? [...new Set(b.ytPlaylists.map(x => String(x)))].filter(id => /^[A-Za-z0-9_-]{10,64}$/.test(id)).slice(0, 10) : [];
   if (platforms.includes('telegram') && media && media.size > 50 * 1048576 && !(await bridgeConf()))
     return fail('تليجرام لا يقبل ملفات أكبر من 50 ميغابايت من البوت بدون خادم البوت');
   const now = !b.at;
@@ -50,5 +53,5 @@ export async function buildPost(b: Record<string, unknown>, media: SchedMedia | 
   if (Number.isNaN(+at)) return fail('التاريخ غير صحيح');
   if (!now && +at < Date.now() - 5 * 60_000) return fail('الوقت المختار مضى');
   const fbReel = platforms.includes('facebook') && media?.kind === 'video' && b.fbReel !== false ? true : undefined;
-  return { now, post: { text, title: platforms.includes('youtube') ? title : undefined, platforms, fbPages, fbReel, tgChats, at: at.toISOString() } };
+  return { now, post: { text, title: platforms.includes('youtube') ? title : undefined, platforms, fbPages, fbReel, tgChats, ytPlaylists: ytPlaylists.length ? ytPlaylists : undefined, at: at.toISOString() } };
 }

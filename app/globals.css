@@ -245,3 +245,6 @@ nav.side button .pill.ig{color:#C13584}
 .chip.fbp button{border:0;background:none;color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:0 2px}
 .meta-post .share-box{flex-basis:100%;display:grid;gap:8px}
 .share-res{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.share-res a{display:inline-flex;color:inherit}
+/* قوائم تشغيل يوتيوب في الجدولة */
+.chip.fbp.yt{background:#fdeaea;color:#c4302b}
+.pl-new{display:grid;gap:8px;padding:10px;border-radius:14px;background:var(--bg,#f5f7f6)}
