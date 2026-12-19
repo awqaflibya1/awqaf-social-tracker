@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { upload } from '@vercel/blob/client';
+import { bigUpload } from '@/lib/big-upload';
 import { Icon } from '../Icon';
 import { AdminLogin, ADMIN_SKEY } from '../Admin';
 import { PagePick } from '../PagePick';
@@ -47,7 +48,7 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
     setErr(''); setMsg('');
     if (!f) return;
     if (!/^(image\/(jpeg|png|webp)|video\/(mp4|quicktime))$/.test(f.type)) return setErr('اختر صورة (JPG أو PNG أو WebP) أو فيديو MP4');
-    if (f.size > 500 * 1048576) return setErr('الملف أكبر من 500 ميغابايت');
+    if (f.size > 10 * 1073741824) return setErr('الملف أكبر من 10 غيغابايت (حد فيسبوك للفيديو)');
     setFile(f); setPreview(URL.createObjectURL(f));
   };
   const clearFile = () => { setFile(null); setPreview(null); };
@@ -61,9 +62,12 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
     if (plats.includes('youtube') && !file?.type.startsWith('video/')) w.push('يوتيوب يحتاج فيديو مرفقاً');
     if (plats.includes('youtube') && !title.trim()) w.push('اكتب عنوان الفيديو ليوتيوب');
     if (plats.includes('telegram') && file && file.size > 50 * 1048576) w.push('الملف أكبر من 50 ميغابايت: تليجرام لا يقبله من البوت، ألغِ اختيار تليجرام أو صغّر الفيديو');
+    if (plats.includes('instagram') && file?.type.startsWith('video/') && file.size > 300 * 1048576) w.push('إنستغرام يقبل من الـAPI فيديو حتى 300 ميغابايت تقريباً، وقد يرفض هذا الملف');
+    if (plats.includes('facebook') && fbReel && file?.type.startsWith('video/') && file.size > 1073741824) w.push('ريلز فيسبوك للفيديوهات القصيرة، والملف أكبر من 1 غيغابايت: اختر «فيديو عادي»');
+    if (file && file.size > 1073741824) w.push(`ملف كبير (${(file.size / 1073741824).toFixed(1)} غيغابايت): الرفع يأخذ وقتاً، ويوتيوب يكمل الرفع على دفعات. خطة Vercel المجانية تسمح بنقل 10 غيغابايت شهرياً من التخزين`);
     if (plats.includes('telegram') && file && text.length > 1024) w.push('النص أطول من 1024 حرفاً: سيُنشر في تليجرام كرسالة منفصلة بعد الملف');
     return w;
-  }, [plats, text, title, file]);
+  }, [plats, text, title, file, fbReel]);
 
   const submit = async (now: boolean) => {
     setErr(''); setMsg('');
@@ -79,10 +83,13 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
       if (file) {
         setProgress(0);
         const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const b = await upload(`schedule/media/${Date.now()}.${ext}`, file, {
-          access: 'private', handleUploadUrl: '/api/schedule/upload', clientPayload: admin, contentType: file.type,
-          multipart: file.size > 8 * 1048576, onUploadProgress: e => setProgress(Math.round(e.percentage)),
-        });
+        const path = `schedule/media/${Date.now()}.${ext}`;
+        const b = file.size > 100 * 1048576
+          ? await bigUpload(path, file, { admin, handleUploadUrl: '/api/schedule/upload', onProgress: setProgress })
+          : await upload(path, file, {
+            access: 'private', handleUploadUrl: '/api/schedule/upload', clientPayload: admin, contentType: file.type,
+            multipart: file.size > 8 * 1048576, onUploadProgress: e => setProgress(Math.round(e.percentage)),
+          });
         media = { pathname: b.pathname, kind: file.type.startsWith('video/') ? 'video' : 'photo', contentType: file.type, name: file.name, size: file.size };
       }
       const r = await fetch('/api/schedule', {
