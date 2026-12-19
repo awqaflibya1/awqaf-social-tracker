@@ -450,6 +450,7 @@ npm run build      # نفس البناء الذي يجريه Vercel
 <!-- CHANGELOG:START -->
 | التاريخ | التحديث | بواسطة | الرمز |
 |---|---|---|---|
+| 2026-12-19 | بوت تليجرام: فيديوهات حتى 2 جيجا من المجموعة إلى الجدولة (#20) | Malbkshi | [`5681656`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/5681656) |
 | 2026-12-19 | جدولة النشر: رفع ملفات حتى 10 غيغابايت (#19) | Malbkshi | [`01f8d24`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/01f8d24) |
 | 2026-12-17 | فيسبوك: ريلز، قائمة منسدلة للصفحات، وإعادة النشر (#17) | Malbkshi | [`daa2976`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/daa2976) |
 | 2026-12-17 | فيسبوك: توكن واحد لكل الصفحات — النشر والتعليقات والرد على أي صفحة (#18) | Malbkshi | [`8e04c67`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/8e04c67) |
@@ -464,5 +465,4 @@ npm run build      # نفس البناء الذي يجريه Vercel
 | 2026-12-12 | أيقونة التطبيق الدائرية بأسماء جديدة ليتحدث سطح المكتب (#7) | Malbkshi | [`0ff5975`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/0ff5975) |
 | 2026-12-12 | شعار الشريط العلوي كاملاً بالأبيض بدون خلفية (#6) | Malbkshi | [`f5c84e3`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/f5c84e3) |
 | 2026-12-12 | أيقونة دائرية للتطبيق ونقل إجمالي المتابعين إلى الشريط العلوي (#5) | Malbkshi | [`1aff986`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/1aff986) |
-| 2026-12-12 | اعتماد شعار الهيئة في اللوحة وأيقونة التطبيق والتاب (#4) | Malbkshi | [`d589c4c`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/d589c4c) |
 <!-- CHANGELOG:END -->
