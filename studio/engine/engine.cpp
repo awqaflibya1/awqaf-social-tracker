@@ -63,7 +63,7 @@ static void send(const Data &d) { const char *j = obs_data_get_json(d); emit(1, 
 static void event(const char *name, std::function<void(Data &)> fill = {}) { Data d; d.set("event", name); if (fill) fill(d); send(d); }
 struct Fail { string text; };
 
-static const uint32_t BASE_W = 1920, BASE_H = 1080; // مساحة التصميم. الخرج يُصغَّر حسب الجودة.
+static uint32_t BASE_W = 1920, BASE_H = 1080; static float K = 1; // مساحة التصميم. في 4K تتضاعف، والأماكن تُكتب دائماً بمقاس 1080 وتُضرب في K.
 
 // ───── المصادر ─────
 struct Src {
@@ -89,7 +89,7 @@ static void on_ended(void *p, calldata_t *) { string id = static_cast<Src *>(p)-
 static void fit(obs_sceneitem_t *item, const string &how, bool mirror) {
   obs_transform_info t = {}; vec2_set(&t.scale, mirror ? -1.f : 1.f, 1.f); t.bounds_type = OBS_BOUNDS_SCALE_INNER; t.bounds_alignment = OBS_ALIGN_CENTER; t.alignment = OBS_ALIGN_LEFT | OBS_ALIGN_TOP;
   float x = 0, y = 0, w = BASE_W, h = BASE_H;
-  if (how == "corner") { w = BASE_W * .3f; h = BASE_H * .3f; x = BASE_W - w - 48; y = 48; }
+  if (how == "corner") { w = BASE_W * .3f; h = BASE_H * .3f; x = BASE_W - w - 48 * K; y = 48 * K; }
   if (how == "half") { w = BASE_W * .5f; x = BASE_W * .5f; }
   if (how == "cover") t.bounds_type = OBS_BOUNDS_SCALE_OUTER;
   vec2_set(&t.pos, x, y); vec2_set(&t.bounds, w, h); SET_INFO(item, &t);
@@ -183,7 +183,7 @@ static void layer(const Data &c) {
     obs_sceneitem_t *it = obs_scene_add(stage, s); filters(s, c);
     i = layers.emplace(id, std::make_pair(s, it)).first;
   } else { Data st(obs_data_get_obj(c, "settings")); obs_source_update(i->second.first, st); filters(i->second.first, c); }
-  vec2 pos; vec2_set(&pos, float(c.num("x")), float(c.num("y"))); obs_sceneitem_set_pos(i->second.second, &pos);
+  vec2 pos; vec2_set(&pos, float(c.num("x")) * K, float(c.num("y")) * K); obs_sceneitem_set_pos(i->second.second, &pos);
   obs_sceneitem_set_visible(i->second.second, c.flag("on")); obs_sceneitem_set_order(i->second.second, OBS_ORDER_MOVE_TOP);
 }
 
@@ -203,10 +203,11 @@ static void devices(const Data &c, Data &r) {
   obs_data_set_array(r, "items", out); obs_data_array_release(out); if (ps) obs_properties_destroy(ps); obs_source_release(probe);
 }
 
-// ───── البث والتسجيل: ترميز واحد يُرسل إلى كل المنصات ─────
-static obs_encoder_t *venc = nullptr, *aenc = nullptr; static string venc_kind;
-struct Target { string id; obs_output_t *out = nullptr; obs_service_t *svc = nullptr; std::atomic<bool> ended{false}; };
-static std::map<string, std::unique_ptr<Target>> targets; static obs_output_t *recorder = nullptr;
+// ───── البث والتسجيل: لكل (دقة، سرعة) ترميز واحد يتقاسمه من يطلبه ─────
+struct Coder { obs_encoder_t *v = nullptr; int height = 0, kbps = 0; };
+static std::map<string, Coder> coders; static obs_encoder_t *aenc = nullptr; static string venc_kind;
+struct Target { string id, coder; obs_output_t *out = nullptr; obs_service_t *svc = nullptr; std::atomic<bool> ended{false}; };
+static std::map<string, std::unique_ptr<Target>> targets; static obs_output_t *recorder = nullptr; static string rec_coder;
 
 static const char *why(int64_t code) {
   switch (code) { case OBS_OUTPUT_SUCCESS: return ""; case OBS_OUTPUT_BAD_PATH: return "رابط الخادم أو مسار الملف غير صحيح"; case OBS_OUTPUT_CONNECT_FAILED: return "تعذر الوصول إلى خادم المنصة"; case OBS_OUTPUT_INVALID_STREAM: return "المنصة رفضت مفتاح البث"; case OBS_OUTPUT_DISCONNECTED: return "انقطع الاتصال بالمنصة"; case OBS_OUTPUT_NO_SPACE: return "القرص ممتلئ"; case OBS_OUTPUT_ENCODE_ERROR: return "فشل ترميز الفيديو"; default: return "توقف بسبب خطأ"; }
@@ -218,41 +219,44 @@ static void hook(Target *t, bool on) {
   static auto again = [](void *p, calldata_t *) { on_state(p, "retry"); }; static auto back = [](void *p, calldata_t *) { on_state(p, "live"); };
   f(h, "start", start, t); f(h, "stop", stop, t); f(h, "reconnect", again, t); f(h, "reconnect_success", back, t);
 }
-// منصة ما زالت تتصل لا يعدّها libobs «نشطة» بعد، لكنها تمسك الترميز، فلا يُستبدل تحتها.
-static bool encoding() { if (recorder && obs_output_active(recorder)) return true; for (auto &t : targets) if (!t.second->ended) return true; return false; }
-static void encoders(const Data &c) {
-  if (venc && encoding()) return; // يعمل الآن: يبقى كما هو
-  obs_encoder_release(venc); obs_encoder_release(aenc); venc = aenc = nullptr;
-  int kb = int(std::clamp<int64_t>(c.num("kbps"), 300, 20000));
+// منصة ما زالت تتصل لا يعدّها libobs «نشطة» بعد، لكنها تمسك الترميز، فلا يُحذف تحتها.
+static bool recording() { return recorder && obs_output_active(recorder); }
+static bool held(const string &k) { if (recording() && rec_coder == k) return true; for (auto &t : targets) if (!t.second->ended && t.second->coder == k) return true; return false; }
+static string coder(const Data &c) {
+  int h = int(std::clamp<int64_t>(c.num("height"), 360, 2160)) / 2 * 2, w = h * 16 / 9 / 2 * 2, kb = int(std::clamp<int64_t>(c.num("kbps"), 300, 80000)); string key = std::to_string(h) + ":" + std::to_string(kb);
+  // المتروك يُحذف أولاً، لأن كروت الشاشة تحدد عدد الترميزات المفتوحة.
+  for (auto i = coders.begin(); i != coders.end();) if (!held(i->first)) { obs_encoder_release(i->second.v); i = coders.erase(i); } else ++i;
+  if (!aenc) { Data a; a.set("bitrate", 160); aenc = obs_audio_encoder_create("ffmpeg_aac", "audio", a, 0, nullptr); if (!aenc) throw Fail{"تعذر تجهيز ترميز الصوت"}; obs_encoder_set_audio(aenc, obs_get_audio()); }
+  if (coders.count(key)) return key;
   // الأخف على الجهاز أولاً: ترميز كرت الشاشة، ثم المعالج.
-  std::vector<string> order = {"obs_nvenc_h264_tex", "jim_nvenc", "obs_qsv11_v2", "obs_qsv11", "h264_texture_amf", "obs_x264"}; if (!c.str("encoder").empty()) order = {c.str("encoder"), "obs_x264"};
-  for (auto &k : order) {
+  for (string k : {"obs_nvenc_h264_tex", "jim_nvenc", "obs_qsv11_v2", "obs_qsv11", "h264_texture_amf", "obs_x264"}) {
     if (!obs_get_encoder_codec(k.c_str())) continue;
     Data s(obs_encoder_defaults(k.c_str())); s.set("rate_control", "CBR").set("bitrate", kb).set("keyint_sec", 2).set("bf", 2).set("profile", "high");
     if (k == "obs_x264") s.set("preset", "veryfast").set("buffer_size", kb);
-    venc = obs_video_encoder_create(k.c_str(), "video", s, nullptr); if (venc) { venc_kind = k; break; }
+    obs_encoder_t *v = obs_video_encoder_create(k.c_str(), ("video" + key).c_str(), s, nullptr); if (!v) continue;
+    obs_video_info vi = {}; obs_get_video_info(&vi);
+    if (vi.output_height != uint32_t(h)) { obs_encoder_set_scaled_size(v, uint32_t(w), uint32_t(h)); obs_encoder_set_gpu_scale_type(v, OBS_SCALE_BICUBIC); }
+    obs_encoder_set_video(v, obs_get_video()); venc_kind = k; coders[key] = {v, h, kb}; return key;
   }
-  Data a; a.set("bitrate", 160); aenc = obs_audio_encoder_create("ffmpeg_aac", "audio", a, 0, nullptr);
-  if (!venc || !aenc) throw Fail{"تعذر تجهيز ترميز الفيديو"};
-  obs_encoder_set_video(venc, obs_get_video()); obs_encoder_set_audio(aenc, obs_get_audio());
+  throw Fail{"تعذر تجهيز ترميز الفيديو"};
 }
 static void untarget(const string &id) { auto i = targets.find(id); if (i == targets.end()) return; Target *t = i->second.get(); hook(t, false); if (obs_output_active(t->out)) obs_output_force_stop(t->out); obs_output_release(t->out); obs_service_release(t->svc); targets.erase(i); }
 static void go(const Data &c) {
-  string id = c.str("id"); untarget(id); encoders(c);
-  auto t = std::make_unique<Target>(); t->id = id;
-  Data s; s.set("server", c.str("server")).set("key", c.str("key")); t->svc = obs_service_create("rtmp_custom", ("svc_" + id).c_str(), s, nullptr);
-  Data o; o.set("dyn_bitrate", true); t->out = obs_output_create("rtmp_output", ("out_" + id).c_str(), o, nullptr);
+  string id = c.str("id"); untarget(id); string key = coder(c), server = c.str("server");
+  auto t = std::make_unique<Target>(); t->id = id; t->coder = key;
+  Data s; s.set("server", server).set("key", c.str("key")); t->svc = obs_service_create("rtmp_custom", ("svc_" + id).c_str(), s, nullptr);
+  Data o; o.set("dyn_bitrate", true); t->out = obs_output_create(server.rfind("srt://", 0) == 0 ? "ffmpeg_mpegts_muxer" : "rtmp_output", ("out_" + id).c_str(), o, nullptr);
   if (!t->svc || !t->out) throw Fail{"تعذر تجهيز البث"};
-  obs_output_set_service(t->out, t->svc); obs_output_set_video_encoder(t->out, venc); obs_output_set_audio_encoder(t->out, aenc, 0); obs_output_set_reconnect_settings(t->out, 500, 2);
+  obs_output_set_service(t->out, t->svc); obs_output_set_video_encoder(t->out, coders[key].v); obs_output_set_audio_encoder(t->out, aenc, 0); obs_output_set_reconnect_settings(t->out, 500, 2);
   hook(t.get(), true); Target *raw = t.get(); targets[id] = std::move(t);
   if (!obs_output_start(raw->out)) { const char *e = obs_output_get_last_error(raw->out); string m = e ? e : ""; untarget(id); throw Fail{"لم يبدأ البث" + (m.empty() ? string() : ": " + m)}; }
 }
 static void halt(const string &id) { auto i = targets.find(id); if (i != targets.end()) obs_output_stop(i->second->out); }
 static void record(const Data &c) {
-  if (recorder && obs_output_active(recorder)) return;
-  obs_output_release(recorder); recorder = nullptr; encoders(c);
+  if (recording()) return;
+  obs_output_release(recorder); recorder = nullptr; rec_coder = coder(c);
   Data s; s.set("path", c.str("path")); recorder = obs_output_create("ffmpeg_muxer", "recorder", s, nullptr); if (!recorder) throw Fail{"تعذر تجهيز التسجيل"};
-  obs_output_set_video_encoder(recorder, venc); obs_output_set_audio_encoder(recorder, aenc, 0);
+  obs_output_set_video_encoder(recorder, coders[rec_coder].v); obs_output_set_audio_encoder(recorder, aenc, 0);
   signal_handler_connect(obs_output_get_signal_handler(recorder), "stop", [](void *, calldata_t *cd) { int64_t code = calldata_int(cd, "code"); event("record", [&](Data &d) { d.set("on", false).set("why", why(code)); }); }, nullptr);
   if (!obs_output_start(recorder)) { const char *e = obs_output_get_last_error(recorder); throw Fail{string("لم يبدأ التسجيل") + (e ? string(": ") + e : "")}; }
   event("record", [](Data &d) { d.set("on", true).set("why", ""); });
@@ -302,7 +306,7 @@ static void boot(const Data &c) {
   if (!obs_startup("en-US", conf.c_str(), nullptr)) throw Fail{"تعذر تشغيل قلب البث"};
   if (!c.str("core").empty()) obs_add_data_path(c.str("core").c_str());
   obs_audio_info ai = {48000, SPEAKERS_STEREO}; if (!obs_reset_audio(&ai)) throw Fail{"تعذر تشغيل الصوت"};
-  int h = int(std::clamp<int64_t>(c.num("height"), 360, 1080)); obs_video_info vi = {};
+  int h = int(std::clamp<int64_t>(c.num("height"), 360, 2160)); obs_video_info vi = {}; if (h > 1080) { BASE_W = 3840; BASE_H = 2160; K = 2; h = 2160; }
 #ifdef _WIN32
   vi.graphics_module = "libobs-d3d11";
 #else
@@ -314,6 +318,7 @@ static void boot(const Data &c) {
   obs_add_module_path(bin.c_str(), data.c_str());
   obs_find_modules2([](void *, const obs_module_info2 *i) {
     string n = module_name(i->bin_path); bool ok = false; for (auto m : MODULES) ok = ok || n == m; if (!ok) return;
+    static std::map<string, bool> seen; if (seen[n]) return; seen[n] = true; // libobs يضيف المسار الافتراضي أيضاً، فلا تُحمّل الوحدة مرتين
     obs_module_t *m = nullptr; if (obs_open_module(&m, i->bin_path, i->data_path) == MODULE_SUCCESS) obs_init_module(m); else blog(LOG_WARNING, "module %s not loaded", n.c_str());
   }, nullptr);
   obs_post_load_modules();
@@ -328,8 +333,9 @@ static void boot(const Data &c) {
 }
 static void stats(Data &r) {
   static os_cpu_usage_info_t *cpu = os_cpu_usage_info_start();
-  r.set("cpu", os_cpu_usage_info_query(cpu)).set("fps", obs_get_active_fps()).set("lagged", int(obs_get_lagged_frames())).set("frames", int(obs_get_total_frames())).set("encoder", venc_kind);
-  if (venc) { Data s(obs_encoder_get_settings(venc)); r.set("kbps", s.num("bitrate")); }
+  double use = os_cpu_usage_info_query(cpu); r.set("cpu", std::isfinite(use) ? use : 0.0).set("fps", obs_get_active_fps()).set("lagged", int(obs_get_lagged_frames())).set("frames", int(obs_get_total_frames())).set("encoder", venc_kind);
+  int n = 0; for (auto &k : coders) if (held(k.first)) n++; r.set("coders", n);
+  { obs_data_array_t *f = obs_data_array_create(); for (auto &s : sources) if (s.second->scene) { Data d; d.set("id", s.first).set("w", int(obs_source_get_width(s.second->source))).set("h", int(obs_source_get_height(s.second->source))); obs_data_array_push_back(f, d); } obs_data_set_array(r, "sizes", f); obs_data_array_release(f); }
   r.set("recording", recorder && obs_output_active(recorder)); obs_data_array_t *a = obs_data_array_create();
   for (auto &t : targets) { Data d; d.set("id", t.first).set("active", obs_output_active(t.second->out)).set("retry", obs_output_reconnecting(t.second->out)).set("bytes", int64_t(obs_output_get_total_bytes(t.second->out))).set("dropped", obs_output_get_frames_dropped(t.second->out)).set("total", obs_output_get_total_frames(t.second->out)).set("congestion", double(obs_output_get_congestion(t.second->out))); obs_data_array_push_back(a, d); }
   obs_data_set_array(r, "targets", a); obs_data_array_release(a);

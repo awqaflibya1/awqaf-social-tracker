@@ -28,7 +28,8 @@ t=sys.stdin.read(); t=t[t.index('[Ordinal/Name Pointer] Table'):]
 print('LIBRARY obs.dll\nEXPORTS'); print('\n'.join(re.findall(r'^\s*\[\s*\d+\]\s+(?:\+base\[\s*\d+\]\s+[0-9a-f]+\s+)?(\S+)\$',t,re.M)))" > "$W/obs.def"
 x86_64-w64-mingw32-dlltool -d "$W/obs.def" -l "$W/libobs.a"
 printf '#pragma once\n#define OBS_RELEASE_CANDIDATE 0\n#define OBS_BETA 0\n' > "$W/inc/obsconfig.h"
-x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -s -static -I"$W/inc" -I"$W/src/libobs" -o $O/bin/64bit/studio-engine.exe engine/engine.cpp -L"$W" -lobs
+(cd engine && x86_64-w64-mingw32-windres engine.rc -O coff -o "$W/engine.res")
+x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -s -static -I"$W/inc" -I"$W/src/libobs" -o $O/bin/64bit/studio-engine.exe engine/engine.cpp "$W/engine.res" -L"$W" -lobs
 [ "${1:-}" != engine ] || exit 0
 npx electron-builder --win dir --x64 --publish never
 APP=$(sed -n "s/.*APP = '\(.*\)'.*/\1/p" src/shared/brand.js); V=$(node -p "require('./package.json').version"); E="$(node -p "require('./package.json').build.productName || require('./package.json').productName").exe"

@@ -15,7 +15,7 @@ export const DEVICE = {
 const file = p => ({ is_local_file: true, local_file: p });
 
 // image(name): مسار الصورة التي ترسمها الواجهة (النص والعداد والطبقات).
-export function spec(s, { image, mics = [] }) {
+export function spec(s, { image, mics = [], uhd = false, feed = () => '' }) {
   const o = s.opts, base = { fit: o.fit || 'full', mirror: !!o.mirror, audio: !!o.audio, sound: !!KINDS[s.kind].sound, filters: [] };
   const dev = k => ({ kind: DEVICE[k][0], settings: o.device ? { [DEVICE[k][1]]: DEVICE[k][1] === 'screen' ? Number(o.device) : o.device } : {} });
   switch (s.kind) {
@@ -28,9 +28,10 @@ export function spec(s, { image, mics = [] }) {
     case 'image': return { ...base, kind: 'image_source', settings: { file: o.path, unload: false } };
     case 'still': return { ...base, kind: 'image_source', settings: { file: image(`still-${s.id}`), unload: false } };
     case 'text': case 'timer': return { ...base, kind: 'image_source', settings: { file: image(`card-${s.id}`), unload: false } };
-    case 'slides': return { ...base, kind: 'slideshow', settings: { files: o.paths.map(value => ({ value, hidden: false, selected: false })), slide_time: Number(o.every) * 1000, transition: o.move, transition_speed: 700, randomize: !!o.random, loop: true, use_custom_size: '1920x1080' } };
-    case 'link': return { ...base, kind: 'ffmpeg_source', settings: { is_local_file: false, input: o.url.trim(), reconnect_delay_sec: 3, buffering_mb: Number(o.buffer) * 2, clear_on_media_end: false, hw_decode: true } };
-    case 'phone': return { ...base, kind: 'ffmpeg_source', settings: { is_local_file: false, input: `srt://0.0.0.0:${o.port}?mode=listener`, input_format: 'mpegts', reconnect_delay_sec: 2, buffering_mb: 1, clear_on_media_end: false } };
+    case 'slides': return { ...base, kind: 'slideshow', settings: { files: o.paths.map(value => ({ value, hidden: false, selected: false })), slide_time: Number(o.every) * 1000, transition: o.move, transition_speed: 700, randomize: !!o.random, loop: true, use_custom_size: uhd ? '3840x2160' : '1920x1080' } };
+    case 'link': return { ...base, kind: 'ffmpeg_source', settings: { is_local_file: false, restart_on_activate: false, input: o.url.trim(), reconnect_delay_sec: 3, buffering_mb: Number(o.buffer) * 2, clear_on_media_end: false, hw_decode: true } };
+    case 'feed': return { ...base, kind: 'ffmpeg_source', settings: { is_local_file: false, restart_on_activate: false, input: feed(), input_format: 'mpegts', reconnect_delay_sec: 2, buffering_mb: 4, clear_on_media_end: true, hw_decode: true } };
+    case 'phone': return { ...base, kind: 'ffmpeg_source', settings: { is_local_file: false, restart_on_activate: false, input: `srt://0.0.0.0:${o.port}?mode=listener`, input_format: 'mpegts', reconnect_delay_sec: 2, buffering_mb: 1, clear_on_media_end: false } };
     case 'screen': { const d = dev(o.what); d.settings[WIN ? (o.what === 'window' ? 'cursor' : 'capture_cursor') : 'show_cursor'] = !!o.cursor; return { ...base, ...d }; }
     case 'mic': return { ...base, ...dev('mic'), delay: Number(o.delay), filters: [
       ...(o.clean ? [{ kind: 'noise_suppress_filter_v2', settings: { method: 'rnnoise' } }] : []),
@@ -42,5 +43,4 @@ export function spec(s, { image, mics = [] }) {
   throw new Error('نوع المصدر غير مدعوم');
 }
 export const level = s => ({ id: s.id, db: toDb(s.vol), muted: s.muted });
-export const QUALITY = { 480: { height: 480, kbps: 1200 }, 720: { height: 720, kbps: 2500 }, 1080: { height: 1080, kbps: 4500 } };
 export const href = p => pathToFileURL(p).href;

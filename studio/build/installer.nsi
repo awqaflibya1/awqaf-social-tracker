@@ -51,6 +51,7 @@ Section
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateShortcut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXE}"
   CreateShortcut "$SMPROGRAMS\${APPNAME}.lnk" "$INSTDIR\${EXE}"
+  CreateShortcut "$SMPROGRAMS\سيرفر البث.lnk" "$INSTDIR\${EXE}" "--server"
   WriteRegStr HKCU "${KEY}" "DisplayName" "${APPNAME}"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\${EXE}"
@@ -65,6 +66,7 @@ Section Uninstall
   RMDir /r "$INSTDIR"
   Delete "$DESKTOP\${APPNAME}.lnk"
   Delete "$SMPROGRAMS\${APPNAME}.lnk"
+  Delete "$SMPROGRAMS\سيرفر البث.lnk"
   DeleteRegKey HKCU "${KEY}"
   end:
 SectionEnd
