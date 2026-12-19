@@ -220,11 +220,12 @@ export async function status(): Promise<YtStatus> {
 }
 
 /* ---------- رفع فيديو (من قسم جدولة النشر) ---------- */
-// رفع قابل للاستئناف (resumable): نطلب رابط رفع ثم نرسل الملف دفعة واحدة كـ stream.
+// رفع قابل للاستئناف (resumable) على أجزاء، يكمل عبر أكثر من دورة للملفات الكبيرة.
 // الصلاحية youtube.force-ssl تكفي للرفع، فلا حاجة لإعادة الربط. الحد الافتراضي 100 رفع يومياً.
-// بدء رفع قابل للاستئناف: يرجع رابط جلسة الرفع. الرابط نفسه يكفي للرفع (لا يحتاج المفتاح)،
-// فيُعطى لخادم البوت حين يكون الفيديو الكبير محفوظاً هناك.
-export async function startUpload(o: { title: string; description: string; contentType: string; size: number; privacy?: string }): Promise<string> {
+type UploadMeta = { title: string; description: string; contentType: string; size: number; privacy?: string };
+
+// 1) فتح جلسة رفع، وترجع رابطها (صالح نحو أسبوع، فيُستأنف منه في الدورات التالية).
+export async function startUpload(o: UploadMeta): Promise<string> {
   const t = await accessToken();
   const meta = {
     snippet: { title: o.title.slice(0, 100), description: o.description.slice(0, 5000), categoryId: '22', defaultLanguage: 'ar' },
@@ -240,13 +241,27 @@ export async function startUpload(o: { title: string; description: string; conte
   return loc;
 }
 
-export async function uploadVideo(o: { title: string; description: string; contentType: string; size: number; body: ReadableStream<Uint8Array>; privacy?: string }): Promise<{ id: string; url: string }> {
-  const loc = await startUpload(o);
-  const up = await fetch(loc, {
-    method: 'PUT', headers: { 'content-type': o.contentType, 'content-length': String(o.size) },
-    body: o.body, duplex: 'half',
-  } as RequestInit & { duplex: 'half' });
-  const j = await up.json().catch(() => ({}));
-  if (!up.ok || !j.id) throw new YtError(explain(j, `فشل رفع الفيديو على يوتيوب (${up.status})`));
-  return { id: j.id, url: `https://youtu.be/${j.id}` };
+type Done = { id: string; url: string };
+const done = (j: any): Done => ({ id: j.id, url: `https://youtu.be/${j.id}` });
+const nextOffset = (r: Response) => { const m = /bytes=0-(\d+)/.exec(r.headers.get('range') || ''); return m ? Number(m[1]) + 1 : 0; };
+
+// 2) إرسال الملف على أجزاء (كل جزء 64 ميغابايت) حتى ينتهي أو يقترب الوقت من حد الدالة.
+// يرجع الفيديو عند الاكتمال، أو الموضع الذي وصل إليه لتكمله الدورة التالية. لا حدّ لحجم الملف.
+export async function uploadChunks(loc: string, size: number, read: (start: number, end: number) => Promise<ArrayBuffer>, deadline: number): Promise<Done | { offset: number }> {
+  const s = await fetch(loc, { method: 'PUT', headers: { 'content-range': `bytes */${size}`, 'content-length': '0' } });
+  if (s.status === 200 || s.status === 201) return done(await s.json());
+  if (s.status === 404 || s.status === 410) throw new YtError('انتهت جلسة رفع يوتيوب، أعد المحاولة', 410);
+  if (s.status !== 308) throw new YtError(explain(await s.json().catch(() => ({})), `تعذّر استئناف الرفع على يوتيوب (${s.status})`));
+  let offset = nextOffset(s);
+  const CHUNK = 64 * 1024 * 1024; // مضاعف 256 كيلوبايت كما يشترط يوتيوب
+  while (offset < size) {
+    if (Date.now() > deadline) return { offset };
+    const end = Math.min(offset + CHUNK, size) - 1;
+    const buf = await read(offset, end);
+    const r = await fetch(loc, { method: 'PUT', headers: { 'content-range': `bytes ${offset}-${end}/${size}`, 'content-length': String(buf.byteLength) }, body: buf });
+    if (r.status === 200 || r.status === 201) return done(await r.json());
+    if (r.status !== 308) throw new YtError(explain(await r.json().catch(() => ({})), `فشل رفع الفيديو على يوتيوب (${r.status})`));
+    offset = nextOffset(r);
+  }
+  return { offset };
 }
