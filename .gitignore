@@ -7,3 +7,4 @@ next-env.d.ts
 !bot/.env.example
 !server/.env.example
 server/backups/
+server/last-run.log

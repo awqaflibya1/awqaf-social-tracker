@@ -64,15 +64,18 @@ $port = if ($cfg.APP_PORT) { $cfg.APP_PORT } else { '3400' }
 
 # 3) البناء والتشغيل (أول مرة تأخذ بضع دقائق).
 $ErrorActionPreference = 'Continue'
-& docker compose up -d --build
-if ($LASTEXITCODE -ne 0) { Stop-With 'تعذر تشغيل المنظومة. صوّر شاشة الأوامر السوداء وأرسلها.' }
+# السجل كامل في last-run.log، لمعرفة سبب أي خطأ.
+$log = Join-Path $PSScriptRoot 'last-run.log'
+& docker compose --progress plain up -d --build 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log
+if ($LASTEXITCODE -ne 0) { Stop-With 'تعذر تشغيل المنظومة. أرسل الملف server\last-run.log.' }
 $ok = $false
 for ($i = 0; $i -lt 45; $i++) {
   try { $r = Invoke-RestMethod "http://localhost:$port/api/session" -TimeoutSec 5; if ($r.enabled) { $ok = $true; break } } catch { }
   Start-Sleep 2
 }
-if (-not $ok) { Stop-With 'اشتغلت الحزمة لكن اللوحة لا ترد. صوّر شاشة الأوامر السوداء وأرسلها.' }
+if (-not $ok) { Stop-With 'اشتغلت الحزمة لكن اللوحة لا ترد. أرسل الملف server\last-run.log.' }
 
+Add-Content $log "READY port=$port setup=$($r.setup)"
 $link = "http://localhost:$port/#k=$($cfg.ACCESS_KEY)"
 if (-not $env:AWQAF_TEST) { Start-Process $link }
 if ($r.setup) {
