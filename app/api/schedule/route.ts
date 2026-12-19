@@ -7,10 +7,12 @@ import { addChannel, removeChannel, syncChannels } from '@/lib/tgchannels';
 import { getSetting } from '@/lib/settings';
 import { checkTelegram, missingFor } from '@/lib/publishers';
 import { listPages } from '@/lib/fbpages';
+import { createPlaylist, listPlaylists } from '@/lib/youtube';
 import type { ScheduleResponse } from '@/lib/types';
 
 // جدولة المنشورات (للأدمن فقط).
-// GET: القائمة وجاهزية كل منصة. POST {action}: create | draft | delete | retry | check-telegram.
+// GET: القائمة وجاهزية كل منصة. POST {action}: create | draft | delete | retry | check-telegram
+// | yt-playlists (قوائم تشغيل القناة) | yt-playlist-create {title, privacy} (ترجع {playlists, created}).
 export const maxDuration = 300;
 const noStore = { 'cache-control': 'no-store' };
 const origin = (req: Request) => process.env.VERCEL_PROJECT_PRODUCTION_URL && process.env.VERCEL_ENV === 'production'
@@ -37,6 +39,15 @@ export async function POST(req: Request) {
   const fail = (error: string, status = 400) => Response.json({ error }, { status, headers: noStore });
 
   if (b.action === 'check-telegram') return Response.json(await checkTelegram(), { headers: noStore });
+  if (b.action === 'yt-playlists' || b.action === 'yt-playlist-create') {
+    try {
+      const created = b.action === 'yt-playlist-create' ? await createPlaylist(String(b.title || ''), String(b.privacy || 'public')) : undefined;
+      const playlists = await listPlaylists();
+      // القائمة الجديدة قد لا تظهر فوراً في قراءة يوتيوب، فنضيفها يدوياً.
+      if (created && !playlists.some(x => x.id === created.id)) playlists.unshift(created);
+      return Response.json({ playlists, created }, { headers: noStore });
+    } catch (e) { return fail((e as Error).message, 409); }
+  }
   if (b.action === 'tg-add') { try { await addChannel(String(b.handle || '')); } catch (e) { return fail((e as Error).message); } }
   else if (b.action === 'tg-remove') await removeChannel(String(b.id));
   else if (b.action === 'delete') { if (!(await removePost(String(b.id)))) return fail('لا يمكن حذف هذا المنشور الآن'); }

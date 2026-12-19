@@ -35,13 +35,15 @@ export interface SchedMedia { pathname: string; kind: 'photo' | 'video'; content
   bridgeId?: string;  // معرّف الملف على خادم البوت
   tgFileId?: string;  // معرّف الملف في تليجرام: يُعاد نشره في القناة فوراً بدون رفع
 }
-export interface PublishResult { ok: boolean; error?: string; url?: string; pending?: string; at?: string; tries?: number; fatal?: boolean;
+// warn: نُشر لكن مع ملاحظة (مثلاً تعذّرت إضافة فيديو يوتيوب لقائمة تشغيل)
+export interface PublishResult { ok: boolean; error?: string; warn?: string; url?: string; pending?: string; at?: string; tries?: number; fatal?: boolean;
   pages?: Record<string, { ok: boolean; url?: string; error?: string }>; // نتيجة كل صفحة فيسبوك أو قناة تليجرام
 }
 export interface ScheduledPost {
   id: string; text: string; title?: string; platforms: SchedPlatform[]; at: string; media?: SchedMedia;
   fbPages?: string[]; // صفحات فيسبوك المختارة (الافتراضي: الرئيسية)
   fbReel?: boolean; // الفيديو على فيسبوك يُنشر ريلز
+  ytPlaylists?: string[]; // قوائم تشغيل يوتيوب التي يُضاف إليها الفيديو بعد رفعه
   tgChats?: string[]; // قنوات تليجرام المختارة (أرقامها). الافتراضي: كل القنوات المسجلة
   status: 'draft' | 'scheduled' | 'sending' | 'done' | 'partial' | 'failed'; // draft: فيديو وصل من بوت تليجرام ولم يُحدد نشره بعد
   from?: string; // من أرسل الفيديو للبوت
@@ -56,6 +58,7 @@ export interface ScheduleResponse { posts: ScheduledPost[]; missing: Record<Sche
 export interface YtVideo { id: string; title: string; publishedAt: string | null; thumb: string | null; duration: string | null; hd: boolean; height: number | null; views: number | null; likes: number | null; comments: number | null; }
 export interface YtComment { id: string; author: string; avatar: string | null; authorChannelId: string | null; text: string; likes: number; publishedAt: string | null; fromChannel: boolean; }
 export interface YtThread { id: string; videoId: string; top: YtComment; replyCount: number; canReply: boolean; replies: YtComment[]; answered: boolean; }
+export interface YtPlaylist { id: string; title: string; privacy: string; count: number; }
 export interface YtStatus { apiKey: boolean; client: boolean; connected: boolean; channelTitle: string | null; connectedAt: string | null; }
 
 // البث المباشر (lib/live.ts).

@@ -90,7 +90,7 @@ export async function removePost(id: string): Promise<boolean> {
 }
 
 // تحويل مسودة (فيديو من بوت تليجرام) إلى منشور مجدول، بالمنصات والوقت والنص المختار.
-export async function promoteDraft(id: string, patch: Pick<ScheduledPost, 'platforms' | 'at'> & Partial<Pick<ScheduledPost, 'text' | 'title' | 'fbPages' | 'fbReel'>>): Promise<ScheduledPost | false> {
+export async function promoteDraft(id: string, patch: Pick<ScheduledPost, 'platforms' | 'at'> & Partial<Pick<ScheduledPost, 'text' | 'title' | 'fbPages' | 'fbReel' | 'tgChats' | 'ytPlaylists'>>): Promise<ScheduledPost | false> {
   return mutate(d => {
     const p = d.posts.find(x => x.id === id);
     if (!p || p.status !== 'draft') return false;

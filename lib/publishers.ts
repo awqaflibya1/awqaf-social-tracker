@@ -6,7 +6,7 @@ import { getSetting } from './settings';
 import { listPages, pageToken } from './fbpages';
 import { linkedInstagram } from './instagram-link';
 import { directMediaUrl } from './media-link';
-import { startUpload, uploadChunks, YtError } from './youtube';
+import { addToPlaylist, startUpload, uploadChunks, YtError } from './youtube';
 import { bridge, bridgeConf, bridgeMediaUrl, tgCall } from './bridge';
 import { defaultChats, listChannels, syncChannels } from './tgchannels';
 import type { PublishResult, SchedPlatform, ScheduledPost } from './types';
@@ -325,7 +325,21 @@ async function x(p: ScheduledPost): Promise<PublishResult> {
 }
 
 // ───────── يوتيوب: رفع الفيديو بحساب القناة المربوط (OAuth من قسم يوتيوب) ─────────
+// بعد اكتمال الرفع يُضاف الفيديو إلى قوائم التشغيل المختارة. فشل الإضافة لا يُفشل النشر (الفيديو نُشر فعلاً)،
+// ويظهر كملاحظة على المنشور حتى يُضاف يدوياً.
 async function youtube(p: ScheduledPost, pending?: string): Promise<PublishResult> {
+  const r = await ytUpload(p, pending);
+  const id = r.ok ? /youtu\.be\/([\w-]+)|[?&]v=([\w-]+)/.exec(r.url || '') : null;
+  const vid = id?.[1] || id?.[2];
+  if (!vid || !p.ytPlaylists?.length) return r;
+  const failed: string[] = [];
+  for (const pl of p.ytPlaylists) {
+    try { await addToPlaylist(pl, vid); } catch (e) { failed.push((e as Error).message); }
+  }
+  return failed.length ? { ...r, warn: `نُشر الفيديو، لكن تعذّرت إضافته إلى ${failed.length} من قوائم التشغيل: ${failed[0]}` } : r;
+}
+
+async function ytUpload(p: ScheduledPost, pending?: string): Promise<PublishResult> {
   if (p.media?.kind !== 'video') return { ok: false, error: 'يوتيوب يحتاج فيديو مرفقاً', fatal: true };
   if (!p.title?.trim()) return { ok: false, error: 'عنوان الفيديو مطلوب ليوتيوب', fatal: true };
   // فيديو على خادم البوت: اللوحة تفتح جلسة الرفع، والخادم يرفع الملف إليها مباشرة.

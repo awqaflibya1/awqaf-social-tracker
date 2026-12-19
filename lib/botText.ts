@@ -14,7 +14,7 @@ export function postSummary(p: ScheduledPost): string {
   const lines = [`${icon} ${word}: ${head(p)}`];
   for (const k of p.platforms) {
     const r = p.results[k];
-    if (r?.ok) lines.push(`• ${PL[k]}: ${r.url || 'تم'}`);
+    if (r?.ok) lines.push(`• ${PL[k]}: ${r.url || 'تم'}${r.warn ? ` (⚠️ ${cut(r.warn, 160)})` : ''}`);
     else if (r?.pending) lines.push(`• ${PL[k]}: جارٍ الرفع…`);
     else if (r?.error) lines.push(`• ${PL[k]}: ✗ ${cut(r.error, 160)}`);
     else lines.push(`• ${PL[k]}: في الانتظار`);

@@ -3,7 +3,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ACCOUNTS } from './accounts';
 import { getSetting, saveInternal } from './settings';
-import type { YtComment, YtStatus, YtThread, YtVideo } from './types';
+import type { YtComment, YtPlaylist, YtStatus, YtThread, YtVideo } from './types';
 
 const API = 'https://www.googleapis.com/youtube/v3';
 const SCOPE = 'https://www.googleapis.com/auth/youtube.force-ssl';
@@ -264,4 +264,44 @@ export async function uploadChunks(loc: string, size: number, read: (start: numb
     offset = nextOffset(r);
   }
   return { offset };
+}
+
+/* ---------- قوائم التشغيل (اختيار قائمة عند جدولة فيديو، أو إنشاء قائمة جديدة) ---------- */
+// تحتاج ربط القناة (OAuth) حتى تظهر القوائم الخاصة وغير المدرجة أيضاً. القراءة وحدة واحدة لكل 50 قائمة،
+// والإنشاء أو الإضافة 50 وحدة من حصة اليوم (10,000).
+export async function listPlaylists(): Promise<YtPlaylist[]> {
+  const t = await accessToken();
+  const out: YtPlaylist[] = [];
+  let page: string | undefined;
+  for (let i = 0; i < 6; i++) {
+    const j = await yt('playlists', { part: 'snippet,status,contentDetails', mine: 'true', maxResults: '50', pageToken: page }, { token: t });
+    for (const x of j.items || []) out.push(toPlaylist(x));
+    page = j.nextPageToken;
+    if (!page) break;
+  }
+  return out.sort((a, b) => a.title.localeCompare(b.title, 'ar'));
+}
+
+const toPlaylist = (x: any): YtPlaylist => ({
+  id: x.id, title: x.snippet?.title || '', privacy: x.status?.privacyStatus || 'public', count: x.contentDetails?.itemCount ?? 0,
+});
+
+export async function createPlaylist(title: string, privacy = 'public'): Promise<YtPlaylist> {
+  const name = title.trim().replace(/[<>]/g, '');
+  if (!name) throw new YtError('اكتب اسم القائمة', 400);
+  if (name.length > 150) throw new YtError('اسم القائمة لا يتجاوز 150 حرفاً', 400);
+  const ps = ['public', 'unlisted', 'private'].includes(privacy) ? privacy : 'public';
+  const j = await yt('playlists', { part: 'snippet,status' }, {
+    method: 'POST', token: await accessToken(),
+    body: JSON.stringify({ snippet: { title: name, defaultLanguage: 'ar' }, status: { privacyStatus: ps } }),
+  });
+  return toPlaylist({ ...j, contentDetails: { itemCount: 0 } });
+}
+
+// إضافة فيديو إلى قائمة (بعد اكتمال رفعه).
+export async function addToPlaylist(playlistId: string, videoId: string): Promise<void> {
+  await yt('playlistItems', { part: 'snippet' }, {
+    method: 'POST', token: await accessToken(),
+    body: JSON.stringify({ snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId } } }),
+  });
 }

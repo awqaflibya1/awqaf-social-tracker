@@ -5,6 +5,7 @@ import { bigUpload } from '@/lib/big-upload';
 import { Icon } from '../Icon';
 import { AdminLogin, ADMIN_SKEY } from '../Admin';
 import { PagePick } from '../PagePick';
+import { YtPlaylistPick } from '../YtPlaylistPick';
 import { Empty, SecTitle } from '../ui';
 import { dateTime, fmt } from '@/lib/format';
 import type { SchedMedia, SchedPlatform, ScheduledPost, ScheduleResponse } from '@/lib/types';
@@ -35,6 +36,7 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
   const [plats, setPlats] = useState<SchedPlatform[]>(['telegram']);
   const [fbSel, setFbSel] = useState<string[]>(() => data.fbMain ? [data.fbMain] : []);
   const [tgSel, setTgSel] = useState<string[]>(() => data.tgChannels.map(c => c.id));
+  const [ytSel, setYtSel] = useState<string[]>([]);
   const [when, setWhen] = useState(() => toLocal(Date.now() + 3600_000));
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -96,11 +98,11 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
       }
       const r = await fetch('/api/schedule', {
         method: 'POST', headers: { 'x-admin-key': admin, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'create', text, title, platforms: plats, media, fbPages: plats.includes('facebook') ? fbSel : undefined, tgChats: plats.includes('telegram') ? tgSel : undefined, fbReel, at: now ? null : fromLocal(when) }),
+        body: JSON.stringify({ action: 'create', text, title, platforms: plats, media, fbPages: plats.includes('facebook') ? fbSel : undefined, tgChats: plats.includes('telegram') ? tgSel : undefined, ytPlaylists: plats.includes('youtube') ? ytSel : undefined, fbReel, at: now ? null : fromLocal(when) }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'حدث خطأ');
-      onDone(j); setText(''); setTitle(''); clearFile();
+      onDone(j); setText(''); setTitle(''); setYtSel([]); clearFile();
       setMsg(now ? 'تم إرسال المنشور. تابع النتيجة في القائمة بالأسفل.' : `تمت الجدولة: ${dateTime(fromLocal(when))}`);
     } catch (e) { setErr((e as Error).message === 'unauthorized' ? 'مفتاح الأدمن غير صحيح' : (e as Error).message); }
     finally { setBusy(false); setProgress(null); }
@@ -132,6 +134,7 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
 
       {plats.includes('telegram') && data.tgChannels.length > 1 && <PagePick label="قنوات تليجرام للنشر" icon="telegram" noun="قناة" all="كل القنوات" pages={data.tgChannels.map(c => ({ id: c.id, name: c.title }))} sel={tgSel} setSel={setTgSel} />}
       {plats.includes('facebook') && data.fbPages.length > 1 && <PagePick label="صفحات فيسبوك للنشر" pages={data.fbPages} main={data.fbMain} sel={fbSel} setSel={setFbSel} />}
+      {plats.includes('youtube') && <YtPlaylistPick admin={admin} sel={ytSel} setSel={setYtSel} ready={!data.missing.youtube} />}
 
       <div className="lbl2">صورة أو فيديو (اختياري)</div>
       {file ? (
@@ -179,6 +182,7 @@ function DraftItem({ p, admin, data, onDone, act }: { p: ScheduledPost; admin: s
   const [plats, setPlats] = useState<SchedPlatform[]>([]);
   const [fbSel, setFbSel] = useState<string[]>(() => data.fbMain ? [data.fbMain] : []);
   const [tgSel, setTgSel] = useState<string[]>(() => data.tgChannels.map(c => c.id));
+  const [ytSel, setYtSel] = useState<string[]>([]);
   const [fbReel, setFbReel] = useState(false);
   const [when, setWhen] = useState(() => toLocal(Date.now() + 3600_000));
   const [busy, setBusy] = useState(false);
@@ -192,7 +196,7 @@ function DraftItem({ p, admin, data, onDone, act }: { p: ScheduledPost; admin: s
     try {
       const r = await fetch('/api/schedule', {
         method: 'POST', headers: { 'x-admin-key': admin, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'draft', id: p.id, text, title, platforms: plats, fbPages: plats.includes('facebook') ? fbSel : undefined, tgChats: plats.includes('telegram') ? tgSel : undefined, fbReel, at: now ? null : fromLocal(when) }),
+        body: JSON.stringify({ action: 'draft', id: p.id, text, title, platforms: plats, fbPages: plats.includes('facebook') ? fbSel : undefined, tgChats: plats.includes('telegram') ? tgSel : undefined, ytPlaylists: plats.includes('youtube') ? ytSel : undefined, fbReel, at: now ? null : fromLocal(when) }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'حدث خطأ');
@@ -220,6 +224,7 @@ function DraftItem({ p, admin, data, onDone, act }: { p: ScheduledPost; admin: s
       </div>
       {plats.includes('telegram') && data.tgChannels.length > 1 && <PagePick label="قنوات تليجرام للنشر" icon="telegram" noun="قناة" all="كل القنوات" pages={data.tgChannels.map(c => ({ id: c.id, name: c.title }))} sel={tgSel} setSel={setTgSel} />}
       {plats.includes('facebook') && data.fbPages.length > 1 && <PagePick label="صفحات فيسبوك للنشر" pages={data.fbPages} main={data.fbMain} sel={fbSel} setSel={setFbSel} />}
+      {plats.includes('youtube') && <YtPlaylistPick admin={admin} sel={ytSel} setSel={setYtSel} ready={!data.missing.youtube} />}
       {plats.includes('facebook') && <div className="seg">
         <button type="button" className={fbReel ? 'on' : ''} onClick={() => setFbReel(true)}><Icon name="short" />ريلز</button>
         <button type="button" className={!fbReel ? 'on' : ''} onClick={() => setFbReel(false)}><Icon name="video" />فيديو عادي</button>
@@ -246,6 +251,7 @@ function PostItem({ p, act }: { p: ScheduledPost; act: (action: string, id: stri
           <span className="chip"><Icon name="calendar" />{dateTime(p.doneAt || p.at)}</span>
           <span className={`chip ${p.status === 'done' ? 'up' : p.status === 'failed' ? 'down' : ''}`}>{label}</span>
           {p.media && <span className="chip"><Icon name={p.media.kind === 'video' ? 'video' : 'image'} />{p.media.kind === 'video' ? 'فيديو' : 'صورة'}</span>}
+          {p.platforms.includes('youtube') && !!p.ytPlaylists?.length && <span className="chip"><Icon name="list" />{p.ytPlaylists.length > 1 ? `${fmt(p.ytPlaylists.length)} قوائم تشغيل` : 'قائمة تشغيل'}</span>}
         </div>
         <div className="meta">
           {p.platforms.map(k => {
@@ -262,6 +268,8 @@ function PostItem({ p, act }: { p: ScheduledPost; act: (action: string, id: stri
         </div>
         {p.platforms.map(k => p.results[k]?.error && !p.results[k]?.ok
           ? <small key={k} className="err">{PL.find(x => x.k === k)!.label}: {p.results[k]!.error}</small> : null)}
+        {p.platforms.map(k => p.results[k]?.ok && p.results[k]?.warn
+          ? <small key={`w${k}`} className="note warn">{PL.find(x => x.k === k)!.label}: {p.results[k]!.warn}</small> : null)}
       </div>
       <div className="acts">
         {(p.status === 'partial' || p.status === 'failed') && <button className="iconbtn" title="إعادة المحاولة" onClick={() => act('retry', p.id)}><Icon name="refresh" /></button>}
@@ -339,7 +347,7 @@ export function Schedule() {
             <div className="field" style={{ flex: 1 }}><Icon name="telegram" /><input placeholder="@channel أو رقم القناة -100…" value={tgAdd} onChange={e => setTgAdd(e.target.value)} dir="ltr" /></div>
             <button className="btn sec" type="submit"><Icon name="check" />إضافة</button>
           </form>
-          <p className="note"><b>فيسبوك:</b> يحتاج رقم الصفحة ومفتاحها (Page Access Token) في الإعدادات بصلاحية pages_manage_posts. يقبل نصاً وحده، أو مع صورة، أو فيديو (ريلز أو فيديو عادي).<br /><b>إنستغرام:</b> يحتاج مفتاح صفحة فيسبوك المربوطة بالحساب وصلاحية instagram_content_publish، وكل منشور لازم فيه صورة JPG أو فيديو.<br /><b>X:</b> يحتاج اشتراك X API مدفوع ومفاتيحه الأربعة في الإعدادات.<br /><b>يوتيوب:</b> يستخدم ربط القناة من قسم يوتيوب. يحتاج فيديو وعنواناً، والنص يصير الوصف. الحد 100 فيديو يومياً.</p>
+          <p className="note"><b>فيسبوك:</b> يحتاج رقم الصفحة ومفتاحها (Page Access Token) في الإعدادات بصلاحية pages_manage_posts. يقبل نصاً وحده، أو مع صورة، أو فيديو (ريلز أو فيديو عادي).<br /><b>إنستغرام:</b> يحتاج مفتاح صفحة فيسبوك المربوطة بالحساب وصلاحية instagram_content_publish، وكل منشور لازم فيه صورة JPG أو فيديو.<br /><b>X:</b> يحتاج اشتراك X API مدفوع ومفاتيحه الأربعة في الإعدادات.<br /><b>يوتيوب:</b> يستخدم ربط القناة من قسم يوتيوب. يحتاج فيديو وعنواناً، والنص يصير الوصف. يمكن اختيار قوائم تشغيل من القناة (أو إنشاء قائمة جديدة) ليُضاف إليها الفيديو بعد رفعه. الحد 100 فيديو يومياً.</p>
         </div>
       </div>
 
