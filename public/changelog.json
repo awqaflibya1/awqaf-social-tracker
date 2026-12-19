@@ -1,6 +1,12 @@
 {
-  "generatedAt": "2026-12-19T10:57:16.658Z",
+  "generatedAt": "2026-12-19T11:26:15.210Z",
   "entries": [
+    {
+      "sha": "a980ba6",
+      "author": "Malbkshi",
+      "date": "2026-12-19T12:26:00+01:00",
+      "subject": "الجدولة: إصلاح «تعذّر حفظ الجدول» (#21)"
+    },
     {
       "sha": "5681656",
       "author": "Malbkshi",
@@ -114,12 +120,6 @@
       "author": "Malbkshi",
       "date": "2026-12-10T17:35:37+01:00",
       "subject": "نقل اللوحة إلى Next.js وReact وTypeScript وإضافة إنستغرام (#1)"
-    },
-    {
-      "sha": "5e907a0",
-      "author": "Claude",
-      "date": "2026-12-10T14:38:54Z",
-      "subject": "إضافة حساب الهيئة على إنستغرام (awqaf_ly) إلى سجل الحسابات"
     }
   ]
 }
