@@ -1,0 +1,23 @@
+{
+  "name": "minbar",
+  "productName": "Minbar",
+  "version": "0.1.0",
+  "description": "منبر: برنامج البث المباشر لمكتب الإعلام",
+  "author": "Media Office",
+  "private": true,
+  "type": "module",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
+    "htm": "^3.1.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}
