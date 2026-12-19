@@ -12,6 +12,9 @@ import { Updates } from './views/Updates';
 import { Settings } from './views/Settings';
 import { Schedule } from './views/Schedule';
 import { Live } from './views/Live';
+import { Tasks } from './work/Tasks';
+import { Store } from './work/Store';
+import { Staff } from './work/Staff';
 import { dateTime, fmt, PCLS, PLAT } from '@/lib/format';
 import type { ChangeEntry, DataResponse } from '@/lib/types';
 
@@ -20,6 +23,9 @@ const SECTIONS: Record<Exclude<View, 'stats'>, [string, string, string]> = {
   home: ['home', 'الرئيسية', 'نظرة عامة على كل المنصات'],
   schedule: ['send', 'جدولة النشر', 'تليجرام وفيسبوك ويوتيوب وإنستغرام وX · للأدمن فقط'],
   live: ['live', 'البث المباشر', 'يوتيوب وفيسبوك معاً من OBS · للأدمن فقط'],
+  tasks: ['list', 'المهام', 'الفرق والمواعيد والمعدات لكل مهمة'],
+  store: ['video', 'المخزن', 'مكان كل معدة، والتسليم والإرجاع وسجل الأضرار'],
+  staff: ['users', 'الموظفون', 'الحسابات والصلاحيات · للمدير فقط'],
   posts: ['award', 'أفضل المنشورات', 'الأعلى وصولاً خلال آخر 7 أيام'],
   accounts: ['list', 'سجل الحسابات', 'الحسابات الرسمية والفروع'],
   updates: ['commit', 'التحديثات', 'سجل التعديلات على اللوحة'],
@@ -90,6 +96,9 @@ export function Dashboard() {
             {view === 'stats' && <StatsView data={data} collected={collected} current={current} setCurrent={setCurrent} />}
             {view === 'schedule' && <Schedule />}
             {view === 'live' && <Live />}
+            {view === 'tasks' && <Tasks />}
+            {view === 'store' && <Store />}
+            {view === 'staff' && <Staff />}
             {view === 'posts' && <Posts data={data} collected={collected} />}
             {view === 'accounts' && <Accounts data={data} onLogout={() => { localStorage.removeItem(KEY); setState('login'); }} />}
             {view === 'updates' && <Updates changes={changes} />}

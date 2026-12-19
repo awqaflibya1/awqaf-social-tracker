@@ -1,0 +1,65 @@
+# حزمة الخادم المخصص: اللوحة وقاعدة بياناتها والنسخ الاحتياطي. الخطوات في server/README.md
+name: awqaf-media
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: awqaf
+      POSTGRES_DB: awqaf
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?اكتب DB_PASSWORD في ملف .env}
+      TZ: Africa/Tripoli
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U awqaf"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://awqaf:${DB_PASSWORD}@db:5432/awqaf
+      TZ: Africa/Tripoli
+    ports: ["${APP_PORT:-3000}:3000"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  # نسخة احتياطية كل يوم في BACKUP_DIR، وتُحذف الأقدم من BACKUP_DAYS.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: awqaf
+      PGDATABASE: awqaf
+      PGPASSWORD: ${DB_PASSWORD}
+      BACKUP_DAYS: ${BACKUP_DAYS:-30}
+      TZ: Africa/Tripoli
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+      - ./backup.sh:/backup.sh:ro
+    entrypoint: ["sh", "-c", "while true; do sh /backup.sh; sleep 86400; done"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  # المواعيد (النشر المجدول والتذكير كل 15 دقيقة، وجمع الأرقام مرة في اليوم).
+  # لا تعمل إلا بعد النقل النهائي، حتى لا يُنشر المنشور مرتين من Vercel ومن هنا:
+  #   docker compose --profile jobs up -d
+  jobs:
+    profiles: [jobs]
+    image: curlimages/curl:latest
+    restart: unless-stopped
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+    volumes:
+      - ./jobs.sh:/jobs.sh:ro
+    entrypoint: ["sh", "/jobs.sh"]
+    depends_on: [app]
+
+volumes:
+  dbdata:
