@@ -129,4 +129,47 @@ export const MIGRATIONS: string[] = [
     primary key(loan_id, kind, on_day)
   );
   `,
+  // 2: قائمة ما قبل الخروج، وأيام عدم التوفر
+  `
+  -- بنود القائمة. لا يُعدّل نص بند استُعمل: يُوقف ويُضاف غيره، فيبقى تاريخ المهام صحيحاً.
+  create table check_items(
+    id int generated always as identity primary key,
+    label text not null check (length(trim(label)) > 0),
+    live boolean not null default false, -- يظهر فقط في مهمة فيها بث مباشر
+    active boolean not null default true
+  );
+  create unique index check_items_label on check_items(label) where active;
+  insert into check_items(label,live) values
+    ('البطاريات مشحونة ومعها احتياطي',false),
+    ('بطاقات الذاكرة فارغة ومعها احتياطي',false),
+    ('الكاميرات والعدسات مجرّبة',false),
+    ('الصوت مجرّب بتسجيل قصير',false),
+    ('الشواحن والكوابل والحوامل موجودة',false),
+    ('المكان والموعد مؤكدان',false),
+    ('الإنترنت مجرّب ومعه بديل',true),
+    ('المنصات مربوطة وملصق البث جاهز',true),
+    ('صوت البث مسموع في OBS وغير مكتوم',true);
+  create table task_checks(
+    task_id int not null references tasks on delete cascade,
+    item_id int not null references check_items,
+    done_by int not null references users,
+    done_at timestamptz not null default now(),
+    primary key(task_id, item_id)
+  );
+  create table away(
+    id int generated always as identity primary key,
+    user_id int not null references users,
+    from_on date not null,
+    to_on date not null,
+    created_by int not null references users,
+    check (to_on >= from_on)
+  );
+  create index on away(user_id);
+  create table task_reminders(
+    task_id int not null references tasks on delete cascade,
+    kind text not null,
+    on_day date not null,
+    primary key(task_id, kind, on_day)
+  );
+  `,
 ];

@@ -102,6 +102,48 @@ test('الإرجاع: الحالة إجبارية والضرر يُسجل بال
   assert.equal(after.length, 1); assert.equal(after[0].resolved_note, 'تغيير العدسة');
 });
 
+test('قائمة ما قبل الخروج: البنود والصلاحية والبث', async () => {
+  const get = async (f, t) => (await f('/api/tasks')).tasks.find(x => x.id === t).checks;
+  const c = await get(ahmed, t1); assert.equal(c.length, 6); assert.ok(c.every(x => !x.live && !x.by));
+  bad(await sara('/api/tasks', { action: 'check', id: t1, item_id: c[0].id, done: true }), 403);
+  good(await ahmed('/api/tasks', { action: 'check', id: t1, item_id: c[0].id, done: true }));
+  good(await boss('/api/tasks', { action: 'check', id: t1, item_id: c[0].id, done: true })); // لا يغيّر اسم من أشّر أولاً
+  assert.equal((await get(boss, t1))[0].by, 'أحمد');
+  good(await ahmed('/api/tasks', { action: 'check', id: t1, item_id: c[0].id, done: false }));
+  assert.equal((await get(boss, t1))[0].by, null);
+  bad(await ahmed('/api/tasks', { action: 'item_add', label: 'x' }), 403);
+  good(await boss('/api/tasks', { action: 'item_add', label: 'تصريح الدخول' }));
+  bad(await boss('/api/tasks', { action: 'item_add', label: 'تصريح الدخول' }), 409);
+  const added = (await get(ahmed, t1)).find(x => x.label === 'تصريح الدخول');
+  good(await ahmed('/api/tasks', { action: 'check', id: t1, item_id: added.id, done: true }));
+  good(await boss('/api/tasks', { action: 'item_off', id: added.id }));
+  assert.ok((await get(ahmed, t1)).some(x => x.id === added.id)); // ما أُشّر يبقى في المهمة
+  assert.ok(!(await get(sara, t2)).some(x => x.id === added.id));
+  const live = good(await boss('/api/tasks', { action: 'create', title: 'بث', kind: 'single', starts_on: day(20), ends_on: day(20), gear_due: day(20), members: [{ user_id: id.sara, roles: ['live'] }] })).id;
+  assert.equal((await get(sara, live)).filter(x => x.live).length, 3);
+  good(await boss('/api/tasks', { action: 'cancel', id: live }));
+  bad(await boss('/api/tasks', { action: 'check', id: live, item_id: c[0].id, done: true }), 409);
+});
+
+test('جاهزية الفريق: المشغول وغير المتوفر', async () => {
+  const at = async (a, b = a) => Object.fromEntries(good(await boss(`/api/team?from=${day(a)}&to=${day(b)}`)).people.map(p => [p.name, p]));
+  bad(await ahmed('/api/team'), 403);
+  bad(await boss(`/api/team?from=${day(3)}&to=${day(1)}`), 400);
+  let p = await at(1); assert.equal(p['أحمد'].tasks.length, 1); assert.equal(p['سارة'].tasks.length, 0);
+  p = await at(1, 3); assert.equal(p['أحمد'].tasks.length, 2); assert.equal(p['سارة'].tasks.length, 1);
+  assert.equal((await at(6))['أحمد'].tasks.length, 0);
+  bad(await ahmed('/api/team', { action: 'away', user_id: id.ahmed, from: day(10), to: day(12) }), 403);
+  good(await boss('/api/team', { action: 'away', user_id: id.ahmed, from: day(10), to: day(12) }));
+  bad(await boss('/api/team', { action: 'away', user_id: id.ahmed, from: day(12), to: day(14) }), 409);
+  assert.match(good(await boss('/api/team', { action: 'away', user_id: id.sara, from: day(4), to: day(4) })).warnings[0], /ليبيا المحلية/);
+  const r = good(await boss('/api/tasks', { action: 'create', title: 'تجربة', kind: 'single', starts_on: day(12), ends_on: day(13), gear_due: day(13), members: [{ user_id: id.ahmed }] }));
+  assert.match(r.warnings[0], /أحمد غير متوفر/);
+  good(await boss('/api/tasks', { action: 'cancel', id: r.id }));
+  const w = (await at(11))['أحمد']; assert.equal(w.away.length, 1); assert.equal(w.tasks.length, 0);
+  good(await boss('/api/team', { action: 'back', id: w.away[0].id }));
+  assert.equal((await at(11))['أحمد'].away.length, 0);
+});
+
 test('إغلاق المهمة يحتاج المعدات والأرشيف', async () => {
   bad(await boss('/api/tasks', { action: 'close', id: t1 }), 409, /الأرشفة/);
   bad(await sara('/api/tasks', { action: 'archive_ok', id: t1 }), 403);

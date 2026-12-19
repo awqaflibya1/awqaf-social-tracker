@@ -25,7 +25,7 @@ services:
     environment:
       DATABASE_URL: postgres://awqaf:${DB_PASSWORD}@db:5432/awqaf
       TZ: Africa/Tripoli
-    ports: ["${APP_PORT:-3000}:3000"]
+    ports: ["${APP_PORT:-3400}:3000"]
     depends_on:
       db: { condition: service_healthy }
 
@@ -47,7 +47,14 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
-  # المواعيد (النشر المجدول والتذكير كل 15 دقيقة، وجمع الأرقام مرة في اليوم).
+  # التذكير بالمعدات وقائمة ما قبل الخروج كل 15 دقيقة (من قاعدة هذا الجهاز، فلا يتكرر مع Vercel).
+  reminders:
+    image: curlimages/curl:latest
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "while true; do curl -fsS -o /dev/null --max-time 60 http://app:3000/api/reminders/run; sleep 900; done"]
+    depends_on: [app]
+
+  # النشر المجدول كل 15 دقيقة، وجمع الأرقام مرة في اليوم.
   # لا تعمل إلا بعد النقل النهائي، حتى لا يُنشر المنشور مرتين من Vercel ومن هنا:
   #   docker compose --profile jobs up -d
   jobs:

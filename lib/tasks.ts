@@ -3,7 +3,7 @@ import { AppError, one, q, today, tx, type Db } from './db';
 import { can, log, need, type User } from './users';
 
 export const ROLES = { lead: 'قائد المهمة', gear: 'مسؤول المعدات', archive: 'مسؤول الأرشفة', photo: 'مصور', video: 'مصور فيديو', edit: 'مونتاج', design: 'مصمم', live: 'بث مباشر' } as const;
-const isDate = (s: unknown): s is string => /^\d{4}-\d{2}-\d{2}$/.test(String(s)) && !Number.isNaN(Date.parse(String(s))) && new Date(String(s)).toISOString().startsWith(String(s));
+export const isDate = (s: unknown): s is string => /^\d{4}-\d{2}-\d{2}$/.test(String(s)) && !Number.isNaN(Date.parse(String(s))) && new Date(String(s)).toISOString().startsWith(String(s));
 
 type Member = { user_id: number; roles: string[] };
 function parse(b: any) {
@@ -20,7 +20,7 @@ function parse(b: any) {
   if (!members.length) throw new AppError('اختر موظفاً واحداً على الأقل');
   if (kind === 'single') {
     if (members.length > 1) throw new AppError('المهمة الفردية لشخص واحد. اختر «فريق» لأكثر من شخص');
-    members = [{ user_id: members[0].user_id, roles: ['lead', 'gear', 'archive'] }];
+    members = [{ user_id: members[0].user_id, roles: ['lead', 'gear', 'archive', ...members[0].roles.filter(r => r === 'live')] }];
   } else for (const r of ['gear', 'archive'] as const)
     if (members.filter(m => m.roles.includes(r)).length !== 1) throw new AppError(`حدد شخصاً واحداً بدور «${ROLES[r]}»`);
   return { title, kind, place: String(b.place || '').trim().slice(0, 200), notes: String(b.notes || '').trim().slice(0, 2000), starts_on: b.starts_on as string, ends_on: b.ends_on as string, gear_due: b.gear_due as string, members };
@@ -33,11 +33,12 @@ async function setMembers(c: Db, id: number, members: Member[]) {
   for (const m of members) await c.query('insert into task_members(task_id,user_id,roles) values ($1,$2,$3)', [id, m.user_id, m.roles]);
 }
 
-// من في مهمة أخرى في نفس الأيام (للتنبيه، لا للمنع).
+// من في مهمة أخرى أو غير متوفر في نفس الأيام (للتنبيه، لا للمنع).
 async function clashes(c: Db, id: number, t: ReturnType<typeof parse>): Promise<string[]> {
   const r = await c.query(`select u.name, t.title from task_members m join tasks t on t.id=m.task_id join users u on u.id=m.user_id
     where t.status='open' and t.id<>$1 and m.user_id=any($2) and t.starts_on<=$4 and t.ends_on>=$3 order by u.name`, [id, t.members.map(m => m.user_id), t.starts_on, t.ends_on]);
-  return r.rows.map((x: any) => `${x.name} في مهمة «${x.title}» في نفس الأيام`);
+  const a = await c.query('select distinct u.name from away w join users u on u.id=w.user_id where w.user_id=any($1) and w.from_on<=$3 and w.to_on>=$2 order by u.name', [t.members.map(m => m.user_id), t.starts_on, t.ends_on]);
+  return [...r.rows.map((x: any) => `${x.name} في مهمة «${x.title}» في نفس الأيام`), ...a.rows.map((x: any) => `${x.name} غير متوفر في هذه الأيام`)];
 }
 
 export async function listTasks(u: User) {
@@ -46,11 +47,16 @@ export async function listTasks(u: User) {
       (select coalesce(json_agg(json_build_object('user_id',m.user_id,'name',x.name,'roles',m.roles) order by x.name),'[]') from task_members m join users x on x.id=m.user_id where m.task_id=t.id) members,
       (select coalesce(json_agg(json_build_object('loan_id',l.id,'code',i.code,'name',i.name,'holder',h.name,'out_at',l.out_at,'in_at',l.in_at,'in_condition',l.in_condition) order by i.code),'[]')
         from loans l join items i on i.id=l.item_id join users h on h.id=l.holder_id where l.task_id=t.id) gear,
-      (select coalesce(json_agg(json_build_object('id',i.id,'code',i.code,'name',i.name) order by i.code),'[]') from bookings b join items i on i.id=b.item_id where b.task_id=t.id) booked
+      (select coalesce(json_agg(json_build_object('id',i.id,'code',i.code,'name',i.name) order by i.code),'[]') from bookings b join items i on i.id=b.item_id where b.task_id=t.id) booked,
+      (select coalesce(json_agg(json_build_object('id',ci.id,'label',ci.label,'live',ci.live,'by',cu.name,'at',tc.done_at) order by ci.live,ci.id),'[]')
+        from check_items ci left join task_checks tc on tc.item_id=ci.id and tc.task_id=t.id left join users cu on cu.id=tc.done_by
+        where (ci.active or tc.task_id is not null) and (not ci.live or exists(select 1 from task_members lm where lm.task_id=t.id and 'live'=any(lm.roles)))) checks
     from tasks t left join users a on a.id=t.archive_ok_by
     where $1 or exists(select 1 from task_members m where m.task_id=t.id and m.user_id=$2)
     order by (t.status='open') desc, t.starts_on desc, t.id desc limit 200`, [all, u.id]);
 }
+
+export const checkItems = () => q('select id,label,live from check_items where active order by live,id');
 
 const lock = async (c: Db, id: number) => {
   const t = (await c.query('select * from tasks where id=$1 for update', [id])).rows[0];
@@ -89,6 +95,34 @@ export async function taskAction(u: User, b: any): Promise<object> {
         return { id: tid, warnings: await clashes(c, tid, t) };
       });
     }
+    // بند من قائمة ما قبل الخروج: يؤشره أي عضو في المهمة، ويُسجل باسمه.
+    case 'check': return tx(async c => {
+      const t = await openTask(c, id), item = Number(b.item_id) || 0;
+      const m = await c.query('select 1 from task_members where task_id=$1 and user_id=$2', [id, u.id]);
+      if (!m.rows.length) need(u, 'tasks');
+      const it = (await c.query('select label from check_items where id=$1 and active', [item])).rows[0];
+      if (!it) throw new AppError('البند غير موجود', 404);
+      const r = b.done ? await c.query('insert into task_checks(task_id,item_id,done_by) values ($1,$2,$3) on conflict do nothing', [id, item, u.id])
+        : await c.query('delete from task_checks where task_id=$1 and item_id=$2', [id, item]);
+      if (r.rowCount) await log(c, u, b.done ? 'check' : 'uncheck', 'task', id, `${t.title}: ${it.label}`);
+      return {};
+    });
+    case 'item_add': return tx(async c => {
+      need(u, 'tasks');
+      const label = String(b.label || '').trim().slice(0, 150);
+      if (!label) throw new AppError('اكتب البند');
+      const r = await c.query('insert into check_items(label,live) values ($1,$2) on conflict do nothing returning id', [label, !!b.live]);
+      if (!r.rows.length) throw new AppError('البند موجود في القائمة', 409);
+      await log(c, u, 'create', 'check_item', r.rows[0].id, label);
+      return {};
+    });
+    case 'item_off': return tx(async c => {
+      need(u, 'tasks');
+      const r = await c.query('update check_items set active=false where id=$1 and active returning label', [id]);
+      if (!r.rows.length) throw new AppError('البند غير موجود', 404);
+      await log(c, u, 'retire', 'check_item', id, r.rows[0].label);
+      return {};
+    });
     case 'archive_ok': return tx(async c => {
       const t = await openTask(c, id);
       const m = await c.query(`select 1 from task_members where task_id=$1 and user_id=$2 and 'archive'=any(roles)`, [id, u.id]);
