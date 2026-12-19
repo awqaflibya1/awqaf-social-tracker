@@ -3,6 +3,7 @@ import { getSetting } from '@/lib/settings';
 import { sameSecret } from '@/lib/bridge';
 import { addPost, getPost, listPosts, promoteDraft, removePost, runDue } from '@/lib/schedule';
 import { buildPost } from '@/lib/schedInput';
+import { channelEvent } from '@/lib/tgchannels';
 import { missingFor } from '@/lib/publishers';
 import { latestText, postSummary, queueText } from '@/lib/botText';
 import type { SchedPlatform } from '@/lib/types';
@@ -62,6 +63,9 @@ export async function POST(req: Request) {
     await removePost(d.id);
     return ok({ ok: true });
   }
+
+  // البوت أُضيف أو أُزيل كمشرف في قناة (my_chat_member من خادم البوت).
+  if (b.action === 'channel') { await channelEvent(b.chat, b.member); return ok({ ok: true }); }
 
   if (b.action === 'queue') return ok({ text: queueText(await listPosts()) });
   if (b.action === 'latest') return ok({ text: latestText(await latestSnapshot()) });

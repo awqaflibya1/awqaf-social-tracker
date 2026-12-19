@@ -2,10 +2,11 @@
 // وزر «انشر الآن» في بوت تليجرام.
 import { listPages } from './fbpages';
 import { bridgeConf } from './bridge';
+import { listChannels } from './tgchannels';
 import type { SchedMedia, SchedPlatform, ScheduledPost } from './types';
 
 export const PLATS: SchedPlatform[] = ['telegram', 'facebook', 'youtube', 'instagram', 'x'];
-type Built = Pick<ScheduledPost, 'text' | 'platforms' | 'at'> & Partial<Pick<ScheduledPost, 'title' | 'fbPages' | 'fbReel'>>;
+type Built = Pick<ScheduledPost, 'text' | 'platforms' | 'at'> & Partial<Pick<ScheduledPost, 'title' | 'fbPages' | 'fbReel' | 'tgChats'>>;
 
 export async function buildPost(b: Record<string, unknown>, media: SchedMedia | undefined): Promise<{ error: string } | { post: Built; now: boolean }> {
   const text = String(b.text || '').trim();
@@ -27,6 +28,14 @@ export async function buildPost(b: Record<string, unknown>, media: SchedMedia | 
     if (!chosen.length) return fail('اختر صفحة فيسبوك واحدة على الأقل');
     fbPages = chosen;
   }
+  // قنوات تليجرام: من القنوات المسجلة فقط. بدون اختيار = كل القنوات (أو القناة الافتراضية إن لم تُسجل قناة).
+  let tgChats: string[] | undefined;
+  if (platforms.includes('telegram') && Array.isArray(b.tgChats)) {
+    const known = new Set((await listChannels()).map(c => c.id));
+    const chosen = [...new Set(b.tgChats.map(x => String(x)))].filter(id => known.has(id));
+    if (known.size && !chosen.length) return fail('اختر قناة تليجرام واحدة على الأقل');
+    tgChats = chosen.length ? chosen : undefined;
+  }
   const title = String(b.title || '').trim().replace(/[<>]/g, '');
   if (platforms.includes('youtube')) {
     if (media?.kind !== 'video') return fail('يوتيوب يحتاج فيديو مرفقاً');
@@ -41,5 +50,5 @@ export async function buildPost(b: Record<string, unknown>, media: SchedMedia | 
   if (Number.isNaN(+at)) return fail('التاريخ غير صحيح');
   if (!now && +at < Date.now() - 5 * 60_000) return fail('الوقت المختار مضى');
   const fbReel = platforms.includes('facebook') && media?.kind === 'video' && b.fbReel !== false ? true : undefined;
-  return { now, post: { text, title: platforms.includes('youtube') ? title : undefined, platforms, fbPages, fbReel, at: at.toISOString() } };
+  return { now, post: { text, title: platforms.includes('youtube') ? title : undefined, platforms, fbPages, fbReel, tgChats, at: at.toISOString() } };
 }
