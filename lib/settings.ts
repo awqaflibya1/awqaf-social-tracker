@@ -16,7 +16,7 @@ export const FIELDS = [
   { key: 'IG_USER_ID', label: 'رقم حساب إنستغرام (اختياري)', hint: 'يُكتشف تلقائياً من صفحة فيسبوك المربوطة. اكتبه فقط إن لم يُكتشف', secret: false },
   { key: 'IG_ACCESS_TOKEN', label: 'مفتاح إنستغرام المباشر (اختياري)', hint: 'فقط إن لم يكن الحساب مربوطاً بصفحة فيسبوك: Instagram Login بصلاحيات instagram_business_basic و instagram_business_manage_insights', secret: true },
   { key: 'TELEGRAM_BOT_TOKEN', label: 'مفتاح بوت تليجرام (للنشر)', hint: 'من @BotFather. أضف البوت مشرفاً في القناة بصلاحية نشر الرسائل. إن كان خادم البوت مضبوطاً فالمفتاح يكفي في ملف .env على الخادم', secret: true },
-  { key: 'TELEGRAM_CHAT_ID', label: 'قناة تليجرام للنشر (اختياري)', hint: 'افتراضياً @awqaflibya. اكتب معرّفاً آخر مثل @channel أو رقم القناة إن أردت', secret: false },
+  { key: 'TELEGRAM_CHAT_ID', label: 'قناة تليجرام الافتراضية (اختياري)', hint: 'تُستعمل فقط إن لم تُسجَّل أي قناة. البوت يسجّل تلقائياً كل قناة يُضاف فيها مشرفاً، وتختار منها في الجدولة. افتراضياً @awqaflibya', secret: false },
   { key: 'TELEGRAM_GROUP_ID', label: 'مجموعة بوت تليجرام (اختياري)', hint: 'رقم المجموعة التي فيها البوت (يبدأ بـ -100). اكتب /id في المجموعة ليرد البوت برقمها. البوت ينشر فيها إشعار كل منشور وملخصاً يومياً للمنشورات الجديدة', secret: false },
   { key: 'BOT_BRIDGE_URL', label: 'عنوان خادم البوت (اختياري)', hint: 'لملفات حتى 2 جيجا: عنوان الخادم الذي يشغّل مجلد bot/ مثل https://1-2-3-4.sslip.io. انظر README «بوت تليجرام». إذا ضُبط تمر كل طلبات تليجرام عبره', secret: false },
   { key: 'BOT_BRIDGE_SECRET', label: 'المفتاح المشترك مع خادم البوت', hint: 'نفس قيمة BRIDGE_SECRET في ملف .env على الخادم (نص عشوائي طويل)', secret: true },
@@ -28,7 +28,7 @@ export const FIELDS = [
   { key: 'GOOGLE_CLIENT_SECRET', label: 'يوتيوب للرد: Google Client Secret', hint: 'يأتي مع Client ID. بعد الحفظ اضغط «ربط القناة» في قسم يوتيوب', secret: true },
 ];
 // مفاتيح داخلية تكتبها اللوحة بنفسها (مثل ربط يوتيوب)، لا تظهر في الإعدادات ولا تُعدّل منها.
-const INTERNAL = ['YOUTUBE_REFRESH_TOKEN', 'YOUTUBE_CONNECTED', 'FB_PAGES', 'YT_LIVE_STREAM_ID', 'LIVE_CURRENT'];
+const INTERNAL = ['YOUTUBE_REFRESH_TOKEN', 'YOUTUBE_CONNECTED', 'FB_PAGES', 'YT_LIVE_STREAM_ID', 'LIVE_CURRENT', 'TG_CHANNELS'];
 const PATH = 'config/settings.enc';
 let cache: Settings | null = null, cacheAt = 0;
 

@@ -124,28 +124,37 @@ async function download(url) {
   return file;
 }
 
-// نشر في قناة تليجرام: بمعرّف الملف في تليجرام (فوري)، أو من الملف المحفوظ، أو بتنزيله من اللوحة.
+// نشر في قنوات تليجرام: بمعرّف الملف في تليجرام (فوري)، أو من الملف المحفوظ، أو بتنزيله من اللوحة.
+// بعد أول إرسال نأخذ معرّف الملف من الرد، فبقية القنوات لا تحتاج رفعاً من جديد.
 async function jobTelegram(b) {
   const text = String(b.text || '').trim();
   const field = b.kind === 'video' ? 'video' : 'photo';
-  let tmp = null, src = b.fileId;
-  const send = async s => tg(b.kind === 'video' ? 'sendVideo' : 'sendPhoto', {
-    chat_id: b.chat, [field]: s, ...(b.kind === 'video' ? { supports_streaming: true } : {}),
+  const chats = Array.isArray(b.chats) && b.chats.length ? b.chats : [b.chat];
+  let tmp = null, fileId = b.fileId;
+  const send = (chat, s) => tg(b.kind === 'video' ? 'sendVideo' : 'sendPhoto', {
+    chat_id: chat, [field]: s, ...(b.kind === 'video' ? { supports_streaming: true } : {}),
     ...(text && text.length <= 1024 ? { caption: text } : {}),
   });
+  const localFile = async () => {
+    if (b.bridgeId) { const m = await readMeta(b.bridgeId); if (!m) throw new Error('الملف لم يعد موجوداً على خادم البوت'); return path.join(MEDIA, m.file); }
+    if (b.url) return (tmp ||= await download(b.url));
+    throw new Error('لا يوجد ملف');
+  };
+  const pages = {};
   try {
-    let res = src ? await send(src) : null;
-    if (!res?.ok) {
-      if (b.bridgeId) { const m = await readMeta(b.bridgeId); if (!m) throw new Error('الملف لم يعد موجوداً على خادم البوت'); src = path.join(MEDIA, m.file); }
-      else if (b.url) src = tmp = await download(b.url);
-      else throw new Error(res?.description || 'لا يوجد ملف');
-      res = await send(`file://${src}`);
+    for (const chat of chats) {
+      try {
+        let res = fileId ? await send(chat, fileId) : null;
+        if (!res?.ok) res = await send(chat, `file://${await localFile()}`);
+        if (!res.ok) throw new Error(res.description || 'خطأ من تليجرام');
+        const r = res.result;
+        fileId ||= r?.video?.file_id || (Array.isArray(r?.photo) ? r.photo[r.photo.length - 1]?.file_id : undefined);
+        if (text.length > 1024) await tg('sendMessage', { chat_id: chat, text });
+        pages[chat] = { ok: true, url: r.chat?.username ? `https://t.me/${r.chat.username}/${r.message_id}` : undefined };
+      } catch (e) { pages[chat] = { ok: false, error: String(e.message || e) }; }
     }
-    if (!res.ok) throw new Error(res.description || 'خطأ من تليجرام');
-    if (text.length > 1024) await tg('sendMessage', { chat_id: b.chat, text });
-    const m = res.result;
-    return { url: m.chat?.username ? `https://t.me/${m.chat.username}/${m.message_id}` : undefined };
   } finally { if (tmp) fsp.rm(tmp, { force: true }); }
+  return { url: Object.values(pages).map(p => p.url).find(Boolean), pages };
 }
 
 // رفع ليوتيوب: اللوحة فتحت جلسة الرفع، والخادم يرسل الملف إليها.
@@ -258,12 +267,14 @@ async function poll() {
   let offset = 0;
   for (;;) {
     try {
-      const r = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] });
+      const r = await tg('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query', 'my_chat_member'] });
       if (!r.ok) { log('getUpdates', r.description); await sleep(5000); continue; }
       for (const u of r.result) {
         offset = u.update_id + 1;
         // كل تحديث يعالج لوحده حتى لا يوقف فيديو كبير بقية الرسائل.
-        (u.message ? onMessage(u.message) : u.callback_query ? onCallback(u.callback_query) : Promise.resolve()).catch(e => log('update', e));
+        (u.message ? onMessage(u.message) : u.callback_query ? onCallback(u.callback_query)
+          : u.my_chat_member ? dash('channel', { chat: u.my_chat_member.chat, member: u.my_chat_member.new_chat_member }) // قناة أُضيف فيها البوت أو أُزيل
+          : Promise.resolve()).catch(e => log('update', e));
       }
     } catch (e) { log('poll', e.message); await sleep(5000); }
   }

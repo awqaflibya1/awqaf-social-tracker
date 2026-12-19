@@ -3,6 +3,7 @@ import { hasStore } from '@/lib/store';
 import { addPost, getPost, listPosts, promoteDraft, removePost, retryPost, runDue } from '@/lib/schedule';
 import { buildPost, PLATS } from '@/lib/schedInput';
 import { bridgeConf } from '@/lib/bridge';
+import { addChannel, removeChannel, syncChannels } from '@/lib/tgchannels';
 import { getSetting } from '@/lib/settings';
 import { checkTelegram, missingFor } from '@/lib/publishers';
 import { listPages } from '@/lib/fbpages';
@@ -19,7 +20,7 @@ async function state(): Promise<ScheduleResponse> {
   const missing = Object.fromEntries(await Promise.all(PLATS.map(async k => [k, await missingFor(k)]))) as ScheduleResponse['missing'];
   const fb = await listPages().catch(() => ({ pages: [], main: null }));
   return { posts: hasStore() ? await listPosts() : [], missing, storage: hasStore(), fbPages: fb.pages, fbMain: fb.main,
-    bridge: !!(await bridgeConf()), group: !!(await getSetting('TELEGRAM_GROUP_ID')) };
+    bridge: !!(await bridgeConf()), group: !!(await getSetting('TELEGRAM_GROUP_ID')), tgChannels: await syncChannels().catch(() => []) };
 }
 
 export async function GET(req: Request) {
@@ -36,7 +37,9 @@ export async function POST(req: Request) {
   const fail = (error: string, status = 400) => Response.json({ error }, { status, headers: noStore });
 
   if (b.action === 'check-telegram') return Response.json(await checkTelegram(), { headers: noStore });
-  if (b.action === 'delete') { if (!(await removePost(String(b.id)))) return fail('لا يمكن حذف هذا المنشور الآن'); }
+  if (b.action === 'tg-add') { try { await addChannel(String(b.handle || '')); } catch (e) { return fail((e as Error).message); } }
+  else if (b.action === 'tg-remove') await removeChannel(String(b.id));
+  else if (b.action === 'delete') { if (!(await removePost(String(b.id)))) return fail('لا يمكن حذف هذا المنشور الآن'); }
   else if (b.action === 'retry') { if (!(await retryPost(String(b.id)))) return fail('لا يمكن إعادة المحاولة الآن'); await runDue(origin(req)); }
   else if (b.action === 'create') {
     const media = b.media && typeof b.media.pathname === 'string' && b.media.pathname.startsWith('schedule/media/') ? {

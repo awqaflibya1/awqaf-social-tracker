@@ -34,6 +34,7 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
   const [fbReel, setFbReel] = useState(true);
   const [plats, setPlats] = useState<SchedPlatform[]>(['telegram']);
   const [fbSel, setFbSel] = useState<string[]>(() => data.fbMain ? [data.fbMain] : []);
+  const [tgSel, setTgSel] = useState<string[]>(() => data.tgChannels.map(c => c.id));
   const [when, setWhen] = useState(() => toLocal(Date.now() + 3600_000));
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -75,6 +76,7 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
     if (!text.trim() && !file) return setErr('اكتب نصاً أو أرفق ملفاً');
     if (plats.includes('youtube') && !title.trim()) return setErr('اكتب عنوان الفيديو ليوتيوب');
     if (plats.includes('facebook') && data.fbPages.length > 1 && !fbSel.length) return setErr('اختر صفحة فيسبوك واحدة على الأقل');
+    if (plats.includes('telegram') && data.tgChannels.length > 0 && !tgSel.length) return setErr('اختر قناة تليجرام واحدة على الأقل');
     if (!now && Date.parse(fromLocal(when)) < Date.now() - 60_000) return setErr('الوقت المختار مضى');
     if (now && !confirm(plats.includes('facebook') && fbSel.length > 1 ? `نشر هذا الموضوع الآن على المنصات المختارة و${fbSel.length} صفحات فيسبوك؟` : 'نشر هذا الموضوع الآن على المنصات المختارة؟')) return;
     setBusy(true);
@@ -94,7 +96,7 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
       }
       const r = await fetch('/api/schedule', {
         method: 'POST', headers: { 'x-admin-key': admin, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'create', text, title, platforms: plats, media, fbPages: plats.includes('facebook') ? fbSel : undefined, fbReel, at: now ? null : fromLocal(when) }),
+        body: JSON.stringify({ action: 'create', text, title, platforms: plats, media, fbPages: plats.includes('facebook') ? fbSel : undefined, tgChats: plats.includes('telegram') ? tgSel : undefined, fbReel, at: now ? null : fromLocal(when) }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'حدث خطأ');
@@ -128,6 +130,7 @@ function Composer({ admin, data, onDone }: { admin: string; data: ScheduleRespon
         })}
       </div>
 
+      {plats.includes('telegram') && data.tgChannels.length > 1 && <PagePick label="قنوات تليجرام للنشر" icon="telegram" noun="قناة" all="كل القنوات" pages={data.tgChannels.map(c => ({ id: c.id, name: c.title }))} sel={tgSel} setSel={setTgSel} />}
       {plats.includes('facebook') && data.fbPages.length > 1 && <PagePick label="صفحات فيسبوك للنشر" pages={data.fbPages} main={data.fbMain} sel={fbSel} setSel={setFbSel} />}
 
       <div className="lbl2">صورة أو فيديو (اختياري)</div>
@@ -175,6 +178,7 @@ function DraftItem({ p, admin, data, onDone, act }: { p: ScheduledPost; admin: s
   const [title, setTitle] = useState(p.title || '');
   const [plats, setPlats] = useState<SchedPlatform[]>([]);
   const [fbSel, setFbSel] = useState<string[]>(() => data.fbMain ? [data.fbMain] : []);
+  const [tgSel, setTgSel] = useState<string[]>(() => data.tgChannels.map(c => c.id));
   const [fbReel, setFbReel] = useState(false);
   const [when, setWhen] = useState(() => toLocal(Date.now() + 3600_000));
   const [busy, setBusy] = useState(false);
@@ -188,7 +192,7 @@ function DraftItem({ p, admin, data, onDone, act }: { p: ScheduledPost; admin: s
     try {
       const r = await fetch('/api/schedule', {
         method: 'POST', headers: { 'x-admin-key': admin, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'draft', id: p.id, text, title, platforms: plats, fbPages: plats.includes('facebook') ? fbSel : undefined, fbReel, at: now ? null : fromLocal(when) }),
+        body: JSON.stringify({ action: 'draft', id: p.id, text, title, platforms: plats, fbPages: plats.includes('facebook') ? fbSel : undefined, tgChats: plats.includes('telegram') ? tgSel : undefined, fbReel, at: now ? null : fromLocal(when) }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'حدث خطأ');
@@ -214,6 +218,7 @@ function DraftItem({ p, admin, data, onDone, act }: { p: ScheduledPost; admin: s
           </button>
         ))}
       </div>
+      {plats.includes('telegram') && data.tgChannels.length > 1 && <PagePick label="قنوات تليجرام للنشر" icon="telegram" noun="قناة" all="كل القنوات" pages={data.tgChannels.map(c => ({ id: c.id, name: c.title }))} sel={tgSel} setSel={setTgSel} />}
       {plats.includes('facebook') && data.fbPages.length > 1 && <PagePick label="صفحات فيسبوك للنشر" pages={data.fbPages} main={data.fbMain} sel={fbSel} setSel={setFbSel} />}
       {plats.includes('facebook') && <div className="seg">
         <button type="button" className={fbReel ? 'on' : ''} onClick={() => setFbReel(true)}><Icon name="short" />ريلز</button>
@@ -246,8 +251,9 @@ function PostItem({ p, act }: { p: ScheduledPost; act: (action: string, id: stri
           {p.platforms.map(k => {
             const r = p.results[k], pl = PL.find(x => x.k === k)!;
             const c = r?.ok ? 'up' : r?.error ? 'down' : '';
-            const np = k === 'facebook' && (p.fbPages?.length || 0) > 1 ? p.fbPages!.length : 0;
-            const okp = np ? p.fbPages!.filter(id => r?.pages?.[id]?.ok).length : 0;
+            const many = k === 'facebook' ? p.fbPages : k === 'telegram' ? p.tgChats : undefined;
+            const np = (many?.length || 0) > 1 ? many!.length : 0;
+            const okp = np ? many!.filter(id => r?.pages?.[id]?.ok).length : 0;
             const inner = <><Icon name={pl.icon} />{pl.label}{np ? ` ${okp}/${np}` : ''}{r?.ok ? ' ✓' : ''}</>;
             return r?.url
               ? <a key={k} className={`chip ${c}`} href={r.url} target="_blank" rel="noreferrer">{inner}<Icon name="ext" /></a>
@@ -270,6 +276,7 @@ export function Schedule() {
   const [data, setData] = useState<ScheduleResponse | null>(null);
   const [err, setErr] = useState('');
   const [tg, setTg] = useState<{ ok: boolean; message: string } | null>(null);
+  const [tgAdd, setTgAdd] = useState('');
 
   const call = useCallback(async (key: string, body?: object) => {
     const r = await fetch('/api/schedule', { method: body ? 'POST' : 'GET', headers: { 'x-admin-key': key, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -322,6 +329,16 @@ export function Schedule() {
             : <>بدون خادم البوت: حد الملفات 50 ميغابايت. لاستقبال فيديوهات حتى 2 جيجا من مجموعة تليجرام شغّل مجلد bot/ على خادم (انظر README «بوت تليجرام»).</>}</p>
           <button className="btn sec" onClick={async () => { setTg(null); try { setTg(await call(admin, { action: 'check-telegram' })); } catch (e) { setTg({ ok: false, message: (e as Error).message }); } }}><Icon name="shield" />فحص الاتصال</button>
           {tg && (tg.ok ? <div className="ok">{tg.message}</div> : <p className="err">{tg.message}</p>)}
+          <div className="lbl2">القنوات التي ينشر فيها البوت ({fmt(data.tgChannels.length)})</div>
+          <p className="note" style={{ margin: 0 }}>أي قناة تضيف فيها البوت مشرفاً تظهر هنا تلقائياً عند فتح هذا القسم. لو أضفته قبل أكثر من يوم، اكتب معرّفها هنا.</p>
+          {data.tgChannels.length > 0 && <div className="fb-picked">{data.tgChannels.map(c => (
+            <span key={c.id} className="chip fbp"><Icon name="telegram" />{c.title}{c.username ? ` (@${c.username})` : ''}
+              <button type="button" title="إزالة من القائمة" onClick={() => act('tg-remove', c.id, `إزالة «${c.title}» من قنوات النشر؟`)}>×</button></span>
+          ))}</div>}
+          <form className="row" onSubmit={async e => { e.preventDefault(); const h = tgAdd.trim(); if (!h) return; try { setData(await call(admin, { action: 'tg-add', handle: h })); setTgAdd(''); } catch (er) { alert((er as Error).message); } }}>
+            <div className="field" style={{ flex: 1 }}><Icon name="telegram" /><input placeholder="@channel أو رقم القناة -100…" value={tgAdd} onChange={e => setTgAdd(e.target.value)} dir="ltr" /></div>
+            <button className="btn sec" type="submit"><Icon name="check" />إضافة</button>
+          </form>
           <p className="note"><b>فيسبوك:</b> يحتاج رقم الصفحة ومفتاحها (Page Access Token) في الإعدادات بصلاحية pages_manage_posts. يقبل نصاً وحده، أو مع صورة، أو فيديو (ريلز أو فيديو عادي).<br /><b>إنستغرام:</b> يحتاج مفتاح صفحة فيسبوك المربوطة بالحساب وصلاحية instagram_content_publish، وكل منشور لازم فيه صورة JPG أو فيديو.<br /><b>X:</b> يحتاج اشتراك X API مدفوع ومفاتيحه الأربعة في الإعدادات.<br /><b>يوتيوب:</b> يستخدم ربط القناة من قسم يوتيوب. يحتاج فيديو وعنواناً، والنص يصير الوصف. الحد 100 فيديو يومياً.</p>
         </div>
       </div>

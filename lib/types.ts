@@ -36,19 +36,20 @@ export interface SchedMedia { pathname: string; kind: 'photo' | 'video'; content
   tgFileId?: string;  // معرّف الملف في تليجرام: يُعاد نشره في القناة فوراً بدون رفع
 }
 export interface PublishResult { ok: boolean; error?: string; url?: string; pending?: string; at?: string; tries?: number; fatal?: boolean;
-  pages?: Record<string, { ok: boolean; url?: string; error?: string }>; // نتيجة كل صفحة فيسبوك
+  pages?: Record<string, { ok: boolean; url?: string; error?: string }>; // نتيجة كل صفحة فيسبوك أو قناة تليجرام
 }
 export interface ScheduledPost {
   id: string; text: string; title?: string; platforms: SchedPlatform[]; at: string; media?: SchedMedia;
   fbPages?: string[]; // صفحات فيسبوك المختارة (الافتراضي: الرئيسية)
   fbReel?: boolean; // الفيديو على فيسبوك يُنشر ريلز
+  tgChats?: string[]; // قنوات تليجرام المختارة (أرقامها). الافتراضي: كل القنوات المسجلة
   status: 'draft' | 'scheduled' | 'sending' | 'done' | 'partial' | 'failed'; // draft: فيديو وصل من بوت تليجرام ولم يُحدد نشره بعد
   from?: string; // من أرسل الفيديو للبوت
   results: Partial<Record<SchedPlatform, PublishResult>>;
   createdAt: string; claimedAt?: string; doneAt?: string;
 }
 export interface ScheduleResponse { posts: ScheduledPost[]; missing: Record<SchedPlatform, string | null>; storage: boolean; fbPages: FbPage[]; fbMain: string | null;
-  bridge: boolean; group: boolean; // خادم البوت (ملفات حتى 2 جيجا) ومجموعة البوت مضبوطان
+  bridge: boolean; group: boolean; tgChannels: TgChannel[]; // خادم البوت (ملفات حتى 2 جيجا) ومجموعة البوت مضبوطان
 }
 
 // يوتيوب: الفيديوهات والتعليقات
@@ -75,3 +76,5 @@ export interface MetaThread { id: string; postId: string; top: MetaComment; repl
 export interface MetaStatus { configured: boolean; name: string | null; username: string | null; error: string | null; }
 
 export interface FbPage { id: string; name: string; username?: string; picture?: string; }
+
+export interface TgChannel { id: string; title: string; username?: string; }
