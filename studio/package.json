@@ -1,8 +1,8 @@
 {
-  "name": "minbar",
-  "productName": "Minbar",
+  "name": "awqaf-broadcast",
+  "productName": "Broadcast Studio",
   "version": "0.1.0",
-  "description": "منبر: برنامج البث المباشر لمكتب الإعلام",
+  "description": "برنامج البث المباشر لمكتب الإعلام",
   "author": "Media Office",
   "private": true,
   "type": "module",
@@ -19,5 +19,35 @@
   "devDependencies": {
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
+  },
+  "license": "GPL-2.0-or-later",
+  "build": {
+    "appId": "ly.gov.awqaf.broadcast",
+    "electronLanguages": [
+      "ar",
+      "en-US"
+    ],
+    "files": [
+      "src/**",
+      "node_modules/preact/**/*.mjs",
+      "node_modules/htm/dist/htm.module.js",
+      "node_modules/@fontsource/ibm-plex-sans-arabic/{400,600,700}.css",
+      "node_modules/@fontsource/ibm-plex-sans-arabic/files/*-{400,600,700}-normal.woff2",
+      "!**/*.map"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/obs",
+        "to": "obs"
+      },
+      {
+        "from": "LICENSES.md",
+        "to": "LICENSES.md"
+      }
+    ],
+    "win": {
+      "target": "dir",
+      "icon": "build/icon.ico"
+    }
   }
 }

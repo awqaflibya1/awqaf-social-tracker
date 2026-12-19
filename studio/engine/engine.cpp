@@ -112,7 +112,8 @@ static void drop(Src &s) {
   if (s.scene) { obs_sceneitem_remove(s.item); obs_scene_release(s.scene); }
   obs_source_remove(s.source); obs_source_release(s.source);
 }
-static bool exists(const char *kind) { const char *id; for (size_t i = 0; obs_enum_input_types(i, &id); i++) if (!strcmp(id, kind)) return true; return false; }
+// بعض الأنواع لها إصدارات (slideshow_v2)، فيُقبل الاسم العام أيضاً.
+static bool exists(const char *kind) { const char *id, *plain; for (size_t i = 0; obs_enum_input_types2(i, &id, &plain); i++) if (!strcmp(id, kind) || (plain && !strcmp(plain, kind))) return true; return false; }
 
 static void add(const Data &c) {
   string id = c.str("id"), kind = c.str("kind");

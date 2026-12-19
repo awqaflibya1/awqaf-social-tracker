@@ -9,7 +9,8 @@ import { Project } from './project.js';
 import { Studio } from './studio.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), src = path.join(here, '..'), mods = path.join(src, '..', 'node_modules');
-if (process.env.MINBAR_DATA) app.setPath('userData', process.env.MINBAR_DATA);
+// مجلد ثابت لا يتبع اسم البرنامج، فلا تضيع الإعدادات إن تغير الاسم.
+app.setPath('userData', process.env.MINBAR_DATA || path.join(app.getPath('appData'), 'awqaf-broadcast'));
 if (!app.requestSingleInstanceLock()) app.quit();
 // app:// ملفات البرنامج فقط، ولا يصل إلى أي ملف آخر على الجهاز.
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
