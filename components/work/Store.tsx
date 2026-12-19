@@ -4,7 +4,12 @@ import { Icon } from '../Icon';
 import { Empty, Tile } from '../ui';
 import { dateTime, fmt } from '@/lib/format';
 import { api, canDo, dayText, Field, useAct, WorkGate, type Me } from './Gate';
+import { Labels, Paper, paperNo, paperTitle } from './Papers';
+import { Scan } from './Scan';
+import { Receive, Supplies, type Supply } from './Supplies';
 import type { Task } from './Tasks';
+
+type Vou = { id: number; kind: string; year: number; seq: number; created_at: string; task: string | null; person: string | null; source: string | null; n: number };
 
 type Item = { id: number; code: string; name: string; category: string; serial: string; notes: string; state: 'ok' | 'repair' | 'lost'; loan_id: number | null; holder_id: number | null; holder: string; due_on: string; received_at: string | null; task: string; place: string; late: boolean; damages: number; next_booking: { task: string; from: string; to: string } | null };
 type Mine = { loan_id: number; code: string; name: string; task: string; due_on: string; received_at: string | null; late: boolean };
@@ -53,16 +58,19 @@ function Checkout({ items, tasks, me, busy, send, onDone }: { items: Item[]; tas
   const [task, setTask] = useState(0), [pick, setPick] = useState<number[]>([]);
   const t = list.find(x => x.id === task);
   const holder = t?.members.find(m => m.roles.includes('gear'))?.name;
+  const scan = (id: number) => { const i = items.find(x => x.id === id)!; if (i.state !== 'ok') return `${i.code} لا تخرج: في الصيانة أو مفقودة`; if (i.loan_id) return `${i.code} خارج المخزن عند ${i.holder}`; setPick(p => p.includes(id) ? p : [...p, id]); return `أُضيفت ${i.code} ${i.name}`; };
   const run = async (action: string, done: string) => { if (await send({ action, task_id: task, items: pick }, done)) { setPick([]); onDone(); } };
   return (
     <div className="card wform wide">
       <h3><span className="bubble"><Icon name="upload" /></span>{keeper ? 'تسليم أو حجز معدات' : 'حجز معدات لمهمة'}</h3>
       <Field label="المهمة"><select value={task} onChange={e => { const id = Number(e.target.value); setTask(id); setPick(list.find(x => x.id === id)?.booked.map(b => b.id) || []); }}><option value={0}>اختر المهمة</option>{list.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></Field>
       {t && <p className="note">المعدات باسم <b>{holder}</b>، والإرجاع {dayText(t.gear_due)}.</p>}
+      {t && <Scan items={items} onItem={scan} />}
       {t && <div className="wpick">{items.filter(i => i.state === 'ok').map(i => <button key={i.id} title={i.loan_id ? `عند ${i.holder}` : ''} className={`chip ${pick.includes(i.id) ? 'up' : ''}`} onClick={() => setPick(p => p.includes(i.id) ? p.filter(x => x !== i.id) : [...p, i.id])}>{pick.includes(i.id) && <Icon name="check" />}{i.code} {i.name}{i.loan_id ? ` (عند ${i.holder})` : ''}</button>)}</div>}
       <div className="wacts">
         {keeper && <button className="btn" disabled={busy || !task || !pick.length} onClick={() => run('checkout', `سُلّمت ${pick.length} قطع إلى ${holder}`)}><Icon name="upload" />تسليم الآن ({pick.length})</button>}
         <button className="btn ghost" disabled={busy || !task || !pick.length} onClick={() => run('book', 'تم الحجز')}><Icon name="calendar" />حجز فقط</button>
+        {!!t?.booked.length && <button className="btn ghost" disabled={busy} onClick={() => send({ action: 'paper', kind: 'request', task_id: task }, 'صدر الطلب')}><Icon name="print" />طلب خروج للتوقيع ({t.booked.length} محجوزة)</button>}
         <button className="btn ghost" onClick={onDone}>إغلاق</button>
       </div>
     </div>
@@ -81,16 +89,20 @@ function Damage({ d }: { d: Dmg }) {
 }
 
 function Shelf({ me }: { me: Me }) {
-  const [d, setD] = useState<{ items: Item[]; mine: Mine[]; damages: Dmg[] } | null>(null);
+  const [d, setD] = useState<{ items: Item[]; mine: Mine[]; damages: Dmg[]; supplies: Supply[]; vouchers: Vou[] } | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [open, setOpen] = useState<{ id: number; mode: 'return' | 'edit' | 'history' | 'repair' } | null>(null);
-  const [panel, setPanel] = useState<'new' | 'out' | null>(null);
+  const [panel, setPanel] = useState<'new' | 'out' | 'in' | null>(null);
+  const [tab, setTab] = useState<'gear' | 'supplies' | 'papers'>('gear');
+  const [paper, setPaper] = useState(0), [labels, setLabels] = useState<Item[] | null>(null), [users, setUsers] = useState<{ id: number; name: string }[]>([]);
   const [hist, setHist] = useState<Hist | null>(null);
   const [find, setFind] = useState(''), [filter, setFilter] = useState('all'), [fix, setFix] = useState('');
-  const load = useCallback(async () => { const [s, t] = await Promise.all([api('/api/store'), api('/api/tasks')]); setD(s); setTasks(t.tasks); }, []);
+  const load = useCallback(async () => { const [s, t] = await Promise.all([api('/api/store'), api('/api/tasks')]); setD(s); setTasks(t.tasks); setUsers((await api('/api/users')).users.filter((x: any) => x.active !== false)); }, []);
+  const closePaper = useCallback(() => setPaper(0), []), closeLabels = useCallback(() => setLabels(null), []);
   const { busy, act, note } = useAct(load);
   useEffect(() => { act(load, '').catch(() => {}); /* eslint-disable-next-line */ }, [load]);
-  const send = (b: object, done?: string) => act(() => api('/api/store', b), done);
+  // العملية التي تصدر ورقة تفتح معاينتها للطباعة.
+  const send = (b: object, done?: string) => act(async () => { const r = await api('/api/store', b); if (r.voucher) setPaper(r.voucher); return r; }, done);
   if (!d) return <>{note}</>;
   const keeper = canDo(me, 'store'), sees = canDo(me, 'store', 'tasks');
   const st = (i: Item) => i.loan_id ? (i.late ? 'late' : 'out') : i.state === 'ok' ? 'in' : 'repair';
@@ -102,6 +114,12 @@ function Shelf({ me }: { me: Me }) {
     setHist(null); setFix(''); setOpen({ id, mode });
     if (mode === 'history') await api(`/api/store?item=${id}`).then(setHist, () => {});
   };
+  const scanned = (id: number) => {
+    const i = d.items.find(x => x.id === id)!;
+    setTab('gear'); setFilter('all'); setFind(i.code);
+    if (keeper && i.loan_id) { setHist(null); setOpen({ id, mode: 'return' }); } else setOpen(null);
+    return i.loan_id ? `${i.code} ${i.name}: عند ${i.holder}` : `${i.code} ${i.name}: ${i.state === 'ok' ? 'في المخزن' : 'صيانة أو مفقودة'}`;
+  };
   const pending = d.mine.filter(m => !m.received_at);
   const canBook = keeper || canDo(me, 'tasks') || tasks.some(t => t.status === 'open' && t.members.some(m => m.user_id === me.id && m.roles.includes('gear')));
   return (
@@ -112,6 +130,16 @@ function Shelf({ me }: { me: Me }) {
         {!!pending.length && <div className="wacts"><button className="btn" disabled={busy} onClick={() => send({ action: 'received', loans: pending.map(m => m.loan_id) }, 'أُكد الاستلام')}><Icon name="check" />استلمت ({pending.length})</button></div>}</div>}
       {!!d.damages.length && <div className="card wcard"><h3><span className="bubble red"><Icon name="alert" /></span>أضرار مسجلة على عهدتي</h3>
         {d.damages.map(x => <div key={x.id}><Damage d={x} />{!x.holder_comment && <button className="chip" onClick={() => { const text = prompt('توضيحك (مرة واحدة):'); if (text?.trim()) send({ action: 'comment', id: x.id, text }, 'أُضيف التوضيح'); }}><Icon name="comment" />أضف توضيحاً</button>}</div>)}</div>}
+      {!!paper && <Paper id={paper} onClose={closePaper} />}
+      {labels && <Labels items={labels} onClose={closeLabels} />}
+      <div className="seg">{([['gear', 'المعدات', 'video'], ['supplies', 'المواد بالكمية', 'layers'], ['papers', 'الأذونات', 'file']] as const).map(([k, t, i]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon name={i} />{t}{k === 'supplies' && d.supplies.some(s => s.low) ? ' !' : ''}</button>)}</div>
+      {keeper && tab !== 'papers' && panel === 'in' && <Receive supplies={d.supplies} cats={[...d.items.map(i => i.category), 'كاميرات', 'عدسات', 'صوت', 'حوامل', 'إضاءة', 'بث']} busy={busy} send={send} onClose={() => setPanel(null)} />}
+      {tab === 'supplies' && <>{keeper && panel !== 'in' && <div className="wacts"><button className="btn" onClick={() => setPanel('in')}><Icon name="download" />دخول بضاعة</button></div>}
+        <Supplies supplies={d.supplies} users={users} tasks={tasks} keeper={keeper} sees={sees} busy={busy} send={send} /></>}
+      {tab === 'papers' && <>{!d.vouchers.length && <Empty>لا توجد أذونات بعد. تصدر تلقائياً مع التسليم والدخول والصرف.</Empty>}
+        {sees && <div className="wacts"><select className="wsel" value={0} aria-label="محضر إرجاع لمهمة" onChange={e => Number(e.target.value) && send({ action: 'paper', kind: 'return', task_id: Number(e.target.value) }, 'صدر المحضر')}><option value={0}>محضر إرجاع لمهمة…</option>{tasks.filter(t => t.gear.length).map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></div>}
+        <div className="list">{d.vouchers.map(v => <div className="card wcard" key={v.id}><div className="wline"><b>{paperTitle(v.kind)} <span dir="ltr">{paperNo(v)}</span></b><span>{v.task || v.source || v.person}</span><span>{fmt(v.n)} بند</span><span>{dateTime(v.created_at)}</span><button className="chip" onClick={() => setPaper(v.id)}><Icon name="print" />عرض وطباعة</button></div></div>)}</div></>}
+      {tab === 'gear' && <>
       <div className="tiles t4">
         <Tile icon="layers" label="كل المعدات" value={fmt(d.items.length)} />
         <Tile icon="check" label="في المخزن" value={count(i => st(i) === 'in')} />
@@ -121,9 +149,12 @@ function Shelf({ me }: { me: Me }) {
       <div className="wacts">
         {canBook && panel !== 'out' && <button className="btn" onClick={() => setPanel('out')}><Icon name="upload" />{keeper ? 'تسليم أو حجز' : 'حجز معدات'}</button>}
         {keeper && panel !== 'new' && <button className="btn ghost" onClick={() => setPanel('new')}><Icon name="video" />معدة جديدة</button>}
+        {keeper && panel !== 'in' && <button className="btn ghost" onClick={() => setPanel('in')}><Icon name="download" />دخول بضاعة</button>}
+        {keeper && !!list.length && <button className="btn ghost" onClick={() => setLabels(list)}><Icon name="qr" />ملصقات QR ({fmt(list.length)})</button>}
       </div>
       {panel === 'out' && <Checkout items={d.items} tasks={tasks} me={me} busy={busy} send={send} onDone={() => setPanel(null)} />}
       {panel === 'new' && <ItemForm cats={d.items.map(i => i.category)} busy={busy} onCancel={() => setPanel(null)} onSave={async b => { if (await send(b, 'أُضيفت المعدة')) setPanel(null); }} />}
+      {panel !== 'out' && <Scan items={d.items} onItem={scanned} />}
       <div className="field"><Icon name="search" /><input placeholder="ابحث برقم المعدة أو اسمها أو اسم الموظف" value={find} onChange={e => setFind(e.target.value)} /></div>
       <div className="seg">{[['all', 'الكل'], ['in', 'في المخزن'], ['out', 'خارج المخزن'], ['late', 'متأخرة'], ['repair', 'صيانة']].map(([k, t]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{t}</button>)}</div>
       {!list.length && <Empty>لا توجد معدات هنا.</Empty>}
@@ -139,6 +170,7 @@ function Shelf({ me }: { me: Me }) {
               {keeper && i.loan_id && <button className="btn" onClick={() => toggle(i.id, 'return')}><Icon name="download" />إرجاع</button>}
               {keeper && !i.loan_id && i.state !== 'ok' && <button className="btn" onClick={() => toggle(i.id, 'repair')}><Icon name="check" />{i.state === 'lost' ? 'وُجدت' : 'انتهت الصيانة'}</button>}
               {sees && <button className="btn ghost" onClick={() => toggle(i.id, 'history')}><Icon name="clock" />السجل{i.damages ? ` (${fmt(i.damages)} ضرر)` : ''}</button>}
+              {keeper && <button className="btn ghost" onClick={() => setLabels([i])}><Icon name="qr" />ملصق</button>}
               {keeper && <button className="btn ghost" onClick={() => toggle(i.id, 'edit')}><Icon name="pen" />تعديل</button>}
             </div>
             {mode === 'return' && <Return item={i} busy={busy} onCancel={() => setOpen(null)} onSave={async b => { if (await send(b, `سُجل إرجاع ${i.code}`)) setOpen(null); }} />}
@@ -152,6 +184,7 @@ function Shelf({ me }: { me: Me }) {
           </div>
         );
       })}</div>
+      </>}
     </>
   );
 }

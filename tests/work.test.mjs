@@ -144,6 +144,45 @@ test('جاهزية الفريق: المشغول وغير المتوفر', async 
   assert.equal((await at(11))['أحمد'].away.length, 0);
 });
 
+test('المواد والأذونات: دخول وصرف وجرد وترقيم', async () => {
+  const st = (f, b) => f('/api/store', b), sup = async n => (await st(keeper)).supplies.find(x => x.name === n);
+  const rec = { action: 'receive', source: 'شركة التوريد', ref: 'F-12', lines: [{ type: 'item', code: 'TRI-01', name: 'حامل', category: 'حوامل' }, { type: 'supply', name: 'بطارية AA', qty: 20, unit: 'حبة' }] };
+  bad(await st(ahmed, rec), 403);
+  bad(await st(keeper, { ...rec, source: '' }), 400, /مصدر/);
+  // رقم مكرر في بند يلغي الإذن كله، ومعه المواد.
+  bad(await st(keeper, { ...rec, lines: [rec.lines[1], { type: 'item', code: 'CAM-03', name: 'x' }] }), 409);
+  assert.equal(await sup('بطارية AA'), undefined);
+  const v = good(await st(keeper, rec)).voucher;
+  good(await st(keeper, { ...rec, lines: [{ type: 'supply', name: 'بطارية AA', qty: 5 }] }));
+  const b = await sup('بطارية AA'); assert.deepEqual([b.qty, b.unit], [25, 'حبة']);
+  const doc = good(await keeper(`/api/store?voucher=${v}`)); assert.equal(doc.kind, 'in'); assert.equal(doc.seq, 1); assert.equal(doc.data.lines.length, 2);
+  bad(await ahmed(`/api/store?voucher=${v}`), 404);
+  const issue = (qty, f = keeper) => st(f, { action: 'issue', user_id: id.ahmed, task_id: t1, lines: [{ supply_id: b.id, qty }] });
+  bad(await issue(5, ahmed), 403); bad(await issue(26), 409, /25/); bad(await issue(1.5), 400); bad(await issue(-3), 400);
+  // صرف متزامن: لا ينزل الرصيد تحت الصفر، والأرقام لا تتكرر.
+  const r = await Promise.all([10, 10, 10].map(n => issue(n)));
+  assert.equal(r.filter(x => x.status === 200).length, 2); assert.equal((await sup('بطارية AA')).qty, 5);
+  const nos = (await st(keeper)).vouchers.filter(x => x.kind === 'issue').map(x => x.seq).sort(); assert.deepEqual(nos, [1, 2]);
+  bad(await st(keeper, { action: 'count', id: b.id, qty: 4, note: '' }), 400, /سبب/);
+  good(await st(keeper, { action: 'count', id: b.id, qty: 4, note: 'واحدة تالفة' }));
+  const m = good(await keeper(`/api/store?supply=${b.id}`)).moves; assert.equal(m.reduce((a, x) => a + x.delta, 0), 4); assert.equal(m[0].left_qty, 4);
+  bad(await ahmed(`/api/store?supply=${b.id}`), 403);
+});
+
+test('أوراق المهمة: طلب الخروج وإذن الخروج ومحضر الإرجاع', async () => {
+  const paper = (f, kind, task_id) => f('/api/store', { action: 'paper', kind, task_id });
+  bad(await paper(ahmed, 'request', t2), 403); // مسؤولة المعدات في هذه المهمة سارة
+  const v = good(await paper(sara, 'request', t2)).voucher;
+  const d = good(await ahmed(`/api/store?voucher=${v}`)); // أحمد عضو في المهمة
+  assert.deepEqual([d.data.task, d.data.person, d.data.lines[0].code], ['ليبيا المحلية', 'سارة', 'CAM-05']);
+  const back = good(await boss(`/api/store?voucher=${good(await paper(boss, 'return', t1)).voucher}`)).data.lines.find(l => l.code === 'CAM-03');
+  assert.equal(back.condition, 'damaged'); assert.equal(back.note, 'خدش في العدسة');
+  assert.ok((await keeper('/api/store')).vouchers.some(x => x.kind === 'out' && x.n === 2));
+  const t = good(await boss('/api/tasks', { action: 'create', title: 'بلا معدات', kind: 'single', starts_on: day(30), ends_on: day(30), gear_due: day(30), members: [{ user_id: id.sara }] })).id;
+  bad(await paper(boss, 'request', t), 409, /احجز/); bad(await paper(boss, 'return', t), 409);
+  good(await boss('/api/tasks', { action: 'cancel', id: t }));
+});
+
 test('إغلاق المهمة يحتاج المعدات والأرشيف', async () => {
   bad(await boss('/api/tasks', { action: 'close', id: t1 }), 409, /الأرشفة/);
   bad(await sara('/api/tasks', { action: 'archive_ok', id: t1 }), 403);

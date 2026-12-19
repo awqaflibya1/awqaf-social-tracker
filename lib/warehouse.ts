@@ -2,10 +2,11 @@
 // الإرجاع لا يثبت إلا من أمين المخزن، ومعه حالة إجبارية لكل قطعة. غير السليمة يُكتب ضررها،
 // ويُسجل معه التاريخ والمهمة ومن كانت في عهدته تلقائياً، ويبقى في تاريخ المعدة دائماً.
 import { AppError, q, today, tx, type Db } from './db';
+import { stockAction, voucher } from './stock';
 import { can, log, need, type User } from './users';
 
 const KIND = { repair: 'يحتاج صيانة', broken: 'تالف', missing: 'جزء مفقود' } as const;
-const ids = (x: unknown) => [...new Set((Array.isArray(x) ? x : []).map(Number).filter(n => Number.isInteger(n) && n > 0))];
+export const ids = (x: unknown) => [...new Set((Array.isArray(x) ? x : []).map(Number).filter(n => Number.isInteger(n) && n > 0))];
 
 // كل المعدات مع مكانها الحالي: في المخزن، أو عند من وفي أي مهمة ومتى ترجع.
 export async function listItems() {
@@ -38,7 +39,7 @@ export async function myDamages(u: User) {
     where d.holder_id=$1 order by d.id desc limit 50`, [u.id]);
 }
 
-async function openTask(c: Db, id: number) {
+export async function openTask(c: Db, id: number) {
   const t = (await c.query('select * from tasks where id=$1 for update', [id])).rows[0];
   if (!t) throw new AppError('المهمة غير موجودة', 404);
   if (t.status !== 'open') throw new AppError('المهمة مغلقة', 409);
@@ -121,7 +122,8 @@ export async function storeAction(u: User, b: any): Promise<object> {
         await c.query('delete from bookings where item_id=$1 and task_id=$2', [it.id, t.id]);
         await log(c, u, 'checkout', 'item', it.id, `${holder.name}: ${t.title}`);
       }
-      return { holder: holder.name };
+      const gone = await c.query(`select i.code,i.name,i.serial,l.out_note note from loans l join items i on i.id=l.item_id where l.task_id=$1 and l.in_at is null and l.item_id=any($2) order by i.code`, [t.id, ids(b.items)]);
+      return { holder: holder.name, voucher: await voucher(c, u, 'out', { task: t, person: holder.name, lines: gone.rows }) };
     });
     // الموظف يؤكد أنه استلم ما في عهدته.
     case 'received': {
@@ -166,7 +168,7 @@ export async function storeAction(u: User, b: any): Promise<object> {
       return {};
     }
   }
-  throw new AppError('طلب غير معروف');
+  return stockAction(u, b);
 }
 
 export const seesStore = (u: User) => can(u, 'store', 'tasks');
