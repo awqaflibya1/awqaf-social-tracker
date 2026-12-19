@@ -451,6 +451,7 @@ npm run build      # نفس البناء الذي يجريه Vercel
 <!-- CHANGELOG:START -->
 | التاريخ | التحديث | بواسطة | الرمز |
 |---|---|---|---|
+| 2026-12-19 | تليجرام: النشر في أي قناة يُضاف فيها البوت مشرفاً (#22) | Malbkshi | [`7328fdf`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/7328fdf) |
 | 2026-12-19 | الجدولة: إصلاح «تعذّر حفظ الجدول» (#21) | Malbkshi | [`a980ba6`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/a980ba6) |
 | 2026-12-19 | بوت تليجرام: فيديوهات حتى 2 جيجا من المجموعة إلى الجدولة (#20) | Malbkshi | [`5681656`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/5681656) |
 | 2026-12-19 | جدولة النشر: رفع ملفات حتى 10 غيغابايت (#19) | Malbkshi | [`01f8d24`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/01f8d24) |
@@ -465,5 +466,4 @@ npm run build      # نفس البناء الذي يجريه Vercel
 | 2026-12-13 | قسم جدولة النشر: تليجرام عبر البوت، وتجهيز إنستغرام وX (#9) | Malbkshi | [`eae12f6`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/eae12f6) |
 | 2026-12-12 | تسمية اللوحة: اللوحة الإعلامية للهيئة العامة للأوقاف والشؤون الإسلامية (#8) | Malbkshi | [`45db850`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/45db850) |
 | 2026-12-12 | أيقونة التطبيق الدائرية بأسماء جديدة ليتحدث سطح المكتب (#7) | Malbkshi | [`0ff5975`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/0ff5975) |
-| 2026-12-12 | شعار الشريط العلوي كاملاً بالأبيض بدون خلفية (#6) | Malbkshi | [`f5c84e3`](https://github.com/awqaflibya1/awqaf-social-tracker/commit/f5c84e3) |
 <!-- CHANGELOG:END -->
