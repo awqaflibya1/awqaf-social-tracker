@@ -1,7 +1,7 @@
 // جدولة المنشورات: كل المنشورات في ملف واحد مشفّر الوصول (Blob خاص) schedule/index.json.
 // ملف واحد بدل ملف لكل منشور حتى تكون كل دورة فحص عملية قراءة واحدة فقط (حدود Blob المجانية).
 // الكتابة تستخدم ifMatch (ETag) حتى لا تنشر دورتان نفس المنشور مرتين.
-import { put, get, del, BlobPreconditionFailedError } from '@vercel/blob';
+import { put, get, head, del, BlobPreconditionFailedError } from '@vercel/blob';
 import { publish } from './publishers';
 import { bridge, notifyGroup } from './bridge';
 import { postSummary } from './botText';
@@ -14,15 +14,25 @@ const MAX_TRIES = 3;              // محاولات النشر التلقائي 
 
 type Index = { posts: ScheduledPost[] };
 
+// الـ ETag من رد التنزيل قد يأتي بصيغة مختلفة (مثلاً W/"..." بعد ضغط الملف في الطريق) فيرفضه ifMatch دائماً.
+// لذلك نأخذ الـ ETag الرسمي من head()، ونتأكد أن المحتوى المقروء هو نفس النسخة (وإلا نعيد القراءة).
+const norm = (e?: string | null) => String(e || '').replace(/^W\//, '').replace(/"/g, '');
 async function read(): Promise<{ data: Index; etag: string | null }> {
-  try {
-    const r = await get(PATH, { access: 'private', useCache: false });
-    if (!r || r.statusCode !== 200) return { data: { posts: [] }, etag: null };
-    return { data: JSON.parse(await new Response(r.stream).text()), etag: r.blob.etag };
-  } catch (e) {
-    if ((e as Error)?.name === 'BlobNotFoundError') return { data: { posts: [] }, etag: null };
-    throw e;
+  for (let i = 0; i < 4; i++) {
+    try {
+      const r = await get(PATH, { access: 'private', useCache: false });
+      if (!r || r.statusCode !== 200) return { data: { posts: [] }, etag: null };
+      const data: Index = JSON.parse(await new Response(r.stream).text());
+      const h = await head(PATH);
+      if (!r.blob.etag || norm(r.blob.etag) === norm(h.etag)) return { data, etag: h.etag };
+      console.warn('schedule etag mismatch', r.blob.etag, h.etag);
+      await new Promise(res => setTimeout(res, 300));
+    } catch (e) {
+      if ((e as Error)?.name === 'BlobNotFoundError') return { data: { posts: [] }, etag: null };
+      throw e;
+    }
   }
+  throw new Error('تعذّر قراءة أحدث نسخة من الجدول، حاول مرة أخرى');
 }
 
 // يقرأ الملف، يطبّق التعديل، ويكتب فقط إن لم يغيّره أحد في الأثناء (وإلا يعيد المحاولة).
@@ -40,6 +50,7 @@ export async function mutate<T>(fn: (d: Index) => T | false): Promise<T | false>
       return out;
     } catch (e) {
       if (e instanceof BlobPreconditionFailedError || (e as Error)?.name === 'BlobPreconditionFailedError') {
+        console.warn('schedule write conflict, etag', etag);
         await new Promise(r => setTimeout(r, 200 + Math.random() * 400));
         continue;
       }
