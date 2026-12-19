@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, powerSaveBlocker, protocol, safeStorage, session, shell } from 'electron';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -43,7 +44,7 @@ app.whenReady().then(() => {
   // للتطوير على لينكس بلا سلسلة مفاتيح. لا أثر له في النسخة المثبتة.
   if (!app.isPackaged && process.env.STUDIO_DEV_KEYS && process.platform === 'linux') safeStorage.setUsePlainTextEncryption(true);
   project = new Project(app.getPath('userData'), { seal, open: s => safeStorage.decryptString(Buffer.from(s, 'base64')) });
-  const { exe, ...boot } = BOOT, engine = new Engine({ exe, log: t => process.env.STUDIO_LOG && process.stderr.write(t) });
+  const { exe, ...boot } = BOOT, logs = fs.createWriteStream(path.join(app.getPath('userData'), 'engine.log')), engine = new Engine({ exe, log: t => logs.write(t.replace(/(rtmps?:\/\/[^\s/]+)\S*/g, '$1/…')) }); // بلا روابط البث الكاملة، فقد تحمل المفتاح
   studio = new Studio({ project, engine, boot: { ...boot, config: path.join(app.getPath('userData'), 'engine') }, dir: app.getPath('userData'), videos: path.join(app.getPath('videos'), APP) });
   for (const k of ['state', 'status', 'note', 'picture']) studio.on(k, x => push(k, x));
   setInterval(async () => { if (studio.ready) try { push('levels', (await engine.call('levels')).levels); } catch {} }, 100);
