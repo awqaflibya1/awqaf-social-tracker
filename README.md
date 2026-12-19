@@ -294,7 +294,7 @@
 | المنصة | المطلوب | ملاحظات |
 |---|---|---|
 | يوتيوب | ربط القناة من قسم يوتيوب (نفس صلاحية `youtube.force-ssl`) | البث المباشر مفعّل في القناة (youtube.com/features، أول مرة قد تنتظر 24 ساعة). التكلفة نحو 150 وحدة من حصة اليوم لكل بث. |
-| فيسبوك | `FB_PAGE_ID` و`FB_PAGE_TOKEN` | مفتاح الصفحة بصلاحية `publish_video` (مع `pages_manage_posts`). الرابط RTMPS ومفتاحه لبث واحد فقط. |
+| فيسبوك | `FB_PAGE_ID`، ومعه `FB_USER_TOKEN` (أو `FB_PAGE_TOKEN`) | المفتاح بصلاحية `publish_video` (مع `pages_manage_posts`). الرابط RTMPS ومفتاحه لبث واحد فقط. |
 
 ---
 

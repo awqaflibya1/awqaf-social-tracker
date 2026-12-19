@@ -2,6 +2,7 @@
 // الفيديو نفسه لا يمر باللوحة: OBS يرسله مباشرة إلى المنصتين (يوتيوب من إعداد البث الأساسي،
 // وفيسبوك من إضافة Multiple RTMP Outputs). انظر README «البث المباشر».
 import { getSetting, saveInternal } from './settings';
+import { pageToken } from './fbpages';
 import { accessToken, yt, YtError } from './youtube';
 import type { LiveCurrent, LiveResponse, LiveYtStream } from './types';
 
@@ -66,9 +67,11 @@ async function ytEnd(id: string) {
 
 /* ---------- فيسبوك ---------- */
 
+const FB_MISSING = 'أضف رقم صفحة فيسبوك، ومعه توكن المستخدم الممدّد أو مفتاح الصفحة، من الإعدادات';
 async function fbCreds() {
-  const page = await getSetting('FB_PAGE_ID'), token = await getSetting('FB_PAGE_TOKEN');
-  if (!page || !token) throw new YtError('أضف رقم صفحة فيسبوك ومفتاحها من الإعدادات', 409);
+  // مفتاح الصفحة الرئيسية: FB_PAGE_TOKEN إن وُجد، وإلا المحفوظ من توكن المستخدم (مثل الجدولة والتعليقات).
+  const [page, token] = await Promise.all([getSetting('FB_PAGE_ID'), pageToken()]);
+  if (!page || !token) throw new YtError(FB_MISSING, 409);
   return { page, token };
 }
 
@@ -124,7 +127,7 @@ const saveCurrent = (c: LiveCurrent | null) => saveInternal({ LIVE_CURRENT: c ? 
 const msg = (e: unknown) => (e as Error)?.message || 'حدث خطأ';
 
 export async function liveStatus(): Promise<LiveResponse> {
-  const [ytLinked, fbPage, fbToken] = await Promise.all([getSetting('YOUTUBE_REFRESH_TOKEN'), getSetting('FB_PAGE_ID'), getSetting('FB_PAGE_TOKEN')]);
+  const [ytLinked, fbPage, fbToken] = await Promise.all([getSetting('YOUTUBE_REFRESH_TOKEN'), getSetting('FB_PAGE_ID'), pageToken()]);
   let stream: LiveYtStream | null = null, ytError: string | null = null;
   if (ytLinked) { try { stream = await ytStream(false); } catch (e) { ytError = msg(e); } }
   const cur = await current();
@@ -132,7 +135,7 @@ export async function liveStatus(): Promise<LiveResponse> {
   if (cur?.facebook?.id) cur.facebook.state = await fbState(cur.facebook.id).catch(() => cur.facebook!.state ?? null);
   return {
     youtube: { ready: !!ytLinked, error: ytLinked ? ytError : 'اربط قناة يوتيوب من قسم يوتيوب أولاً (زر «ربط القناة»)' },
-    facebook: { ready: !!(fbPage && fbToken), error: fbPage && fbToken ? null : 'أضف رقم صفحة فيسبوك ومفتاحها من الإعدادات' },
+    facebook: { ready: !!(fbPage && fbToken), error: fbPage && fbToken ? null : FB_MISSING },
     stream, current: cur,
   };
 }
