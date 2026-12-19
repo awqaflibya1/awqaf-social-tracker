@@ -232,6 +232,8 @@ static string coder(const Data &c) {
   for (string k : {"obs_nvenc_h264_tex", "jim_nvenc", "obs_qsv11_v2", "obs_qsv11", "h264_texture_amf", "obs_x264"}) {
     if (!obs_get_encoder_codec(k.c_str())) continue;
     Data s(obs_encoder_defaults(k.c_str())); s.set("rate_control", "CBR").set("bitrate", kb).set("keyint_sec", 2).set("bf", 2).set("profile", "high");
+    // الافتراضي ثقيل على 4K مع أكثر من مخرج فتسقط صور.
+    if (k.find("nvenc") != string::npos) s.set("preset", h > 1080 ? "p2" : "p4").set("preset2", h > 1080 ? "p2" : "p4").set("multipass", "disabled").set("lookahead", false);
     if (k == "obs_x264") s.set("preset", "veryfast").set("buffer_size", kb);
     obs_encoder_t *v = obs_video_encoder_create(k.c_str(), ("video" + key).c_str(), s, nullptr); if (!v) continue;
     obs_video_info vi = {}; obs_get_video_info(&vi);
