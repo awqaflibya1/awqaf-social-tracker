@@ -1,4 +1,7 @@
-# خادم بوت تليجرام للهيئة. التشغيل: انسخ .env.example إلى .env واملأه، ثم:  docker compose up -d
+# خادم بوت تليجرام للهيئة. انسخ .env.example إلى .env واملأه، ثم:
+#   على خادم دائم بـ IP عام:   docker compose --profile server up -d    (HTTPS عبر Caddy و BRIDGE_DOMAIN)
+#   للتجربة على جهاز شخصي:    docker compose --profile local up -d     (رابط مؤقت عبر Cloudflare Tunnel، بدون دومين)
+#   الرابط المؤقت:  docker compose logs tunnel  ← سطر فيه https://….trycloudflare.com (يتغير مع كل إعادة تشغيل)
 services:
   # خادم Bot API المحلي من تليجرام: يرفع حد الملفات إلى 2 جيجا.
   telegram-bot-api:
@@ -26,6 +29,7 @@ services:
   # HTTPS تلقائي (Let's Encrypt) للعنوان BRIDGE_DOMAIN.
   caddy:
     image: caddy:2
+    profiles: [server]
     restart: unless-stopped
     ports: ["80:80", "443:443"]
     environment:
@@ -33,6 +37,14 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data
+    depends_on: [bridge]
+
+  # للتجربة فقط: رابط https مؤقت إلى البوت بدون IP عام ولا دومين (Cloudflare Quick Tunnel).
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [local]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://bridge:8080
     depends_on: [bridge]
 
 volumes:
