@@ -82,7 +82,15 @@ export function Meta({ platform }: { platform: MetaPlatform }) {
       throw e;
     }
   };
-  const ctx: Ctx = { platform, fbPage, who: n.who, sendReply };
+  const moderate = async (id: string, action: 'delete' | 'hide' | 'unhide'): Promise<boolean> => {
+    if (!admin) { setAskAdmin(true); setAdminErr(''); return false; }
+    try { await post(admin, { platform, action, id, fbPage }); return true; }
+    catch (e) {
+      if ((e as { admin?: boolean }).admin) { setAdmin(null); setAskAdmin(true); setAdminErr('مفتاح الأدمن غير صحيح'); return false; }
+      throw e;
+    }
+  };
+  const ctx: Ctx = { platform, fbPage, who: n.who, sendReply, moderate };
   const shareCtx = platform === 'facebook' && others.length ? { pages: others, share } : undefined;
 
   return (
@@ -93,7 +101,7 @@ export function Meta({ platform }: { platform: MetaPlatform }) {
         <div className="yt-conn ok"><Icon name="check" /><span>متصل {platform === 'instagram' && st.username ? `بالحساب @${st.username}` : st.name ? `بالصفحة «${st.name}»` : ''}. الرد على التعليقات للأدمن فقط، ويُنشر باسم {n.who}.</span></div>
       )}
       {askAdmin && !admin && (
-        <AdminLogin error={adminErr} note="الرد على التعليقات للأدمن فقط. أدخل مفتاح الأدمن مرة واحدة لهذه الجلسة."
+        <AdminLogin error={adminErr} note="الرد على التعليقات وحذفها للأدمن فقط. أدخل مفتاح الأدمن مرة واحدة لهذه الجلسة."
           onSubmit={k => { sessionStorage.setItem(ADMIN_SKEY, k); setAdmin(k); setAskAdmin(false); }} />
       )}
 
@@ -193,7 +201,7 @@ function SharePanel({ url, ctx, onClose }: { url: string; ctx: ShareCtx; onClose
   );
 }
 
-type Ctx = { platform: MetaPlatform; fbPage?: string; who: string; sendReply: (parentId: string, text: string) => Promise<MetaComment | null> };
+type Ctx = { platform: MetaPlatform; fbPage?: string; who: string; sendReply: (parentId: string, text: string) => Promise<MetaComment | null>; moderate: (id: string, action: 'delete' | 'hide' | 'unhide') => Promise<boolean> };
 
 function Comments({ ctx, post, posts, onOpenPost }: { ctx: Ctx; post?: string; posts?: MetaPost[]; onOpenPost?: (p: MetaPost) => void }) {
   const [data, setData] = useState<Page<MetaThread> & { titles?: Record<string, string> } | null>(null);
@@ -209,7 +217,8 @@ function Comments({ ctx, post, posts, onOpenPost }: { ctx: Ctx; post?: string; p
     finally { setBusy(false); }
   }, [ctx.platform, ctx.fbPage, post]);
   useEffect(() => { setData(null); load(); }, [load]);
-  const update = (t: MetaThread) => setData(d => d && ({ ...d, items: d.items.map(x => x.id === t.id ? t : x) }));
+  const update = (t: MetaThread | null, id?: string) => setData(d => d && ({ ...d, items: t ? d.items.map(x => x.id === t.id ? t : x) : d.items.filter(x => x.id !== id) }));
+  const anon = (data?.items || []).some(t => t.top.anon);
   const items = (data?.items || []).filter(t => !onlyOpen || !t.answered);
   const waiting = (data?.items || []).filter(t => !t.answered).length;
 
@@ -222,10 +231,11 @@ function Comments({ ctx, post, posts, onOpenPost }: { ctx: Ctx; post?: string; p
       </div>
       {!post && <p className="note" style={{ margin: 0 }}>أحدث التعليقات على آخر 10 منشورات.</p>}
       {err && <div className="banner"><Icon name="alert" /><div>{err}</div></div>}
+      {anon && <p className="note" style={{ margin: 0 }}>فيسبوك لا يرسل أسماء المعلّقين للوحة حتى توافق Meta على «الوصول المتقدم» لصلاحية pages_read_user_content (مراجعة التطبيق). التعليق والرد والحذف تعمل بدونه.</p>}
       {items.map(t => {
         const p = posts?.find(x => x.id === t.postId);
         const title = (p?.text || data?.titles?.[t.postId] || 'منشور').slice(0, 80);
-        return <Thread key={t.id} t={t} ctx={ctx} onChange={update}
+        return <Thread key={t.id} t={t} ctx={ctx} onChange={update} onRemove={() => update(null, t.id)}
           on={!post ? { title, open: p && onOpenPost ? () => onOpenPost(p) : undefined, url: p?.url } : undefined} />;
       })}
       {data && !items.length && <Empty>{onlyOpen ? `كل التعليقات المعروضة عليها رد من ${ctx.who}.` : 'لا توجد تعليقات.'}</Empty>}
@@ -235,20 +245,36 @@ function Comments({ ctx, post, posts, onOpenPost }: { ctx: Ctx; post?: string; p
   );
 }
 
-function CommentRow({ c, small, who }: { c: MetaComment; small?: boolean; who: string }) {
+function CommentRow({ c, small, ctx, onChange, onRemove }: { c: MetaComment; small?: boolean; ctx: Ctx; onChange: (c: MetaComment) => void; onRemove: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const act = async (action: 'delete' | 'hide' | 'unhide') => {
+    if (action === 'delete' && !confirm(`حذف تعليق ${c.author} نهائياً من ${ctx.platform === 'facebook' ? 'فيسبوك' : 'إنستغرام'}؟ لا يمكن التراجع.`)) return;
+    setBusy(true); setErr('');
+    try {
+      if (!(await ctx.moderate(c.id, action))) return;
+      if (action === 'delete') onRemove(); else onChange({ ...c, hidden: action === 'hide' });
+    } catch (e) { setErr((e as Error).message); }
+    finally { setBusy(false); }
+  };
   return (
-    <div className={`cmt ${small ? 'rep' : ''} ${c.mine ? 'mine' : ''}`}>
+    <div className={`cmt ${small ? 'rep' : ''} ${c.mine ? 'mine' : ''} ${c.hidden ? 'hidden-c' : ''}`}>
       <span className="av"><Icon name="user" /></span>
       <div className="body">
-        <div className="who"><b>{c.author}</b>{c.mine && <span className="chip up">{who}</span>}{c.publishedAt && <small>{dateTime(c.publishedAt)}</small>}</div>
+        <div className="who"><b>{c.author}</b>{c.mine && <span className="chip up">{ctx.who}</span>}{c.hidden && <span className="chip">مخفي</span>}{c.publishedAt && <small>{dateTime(c.publishedAt)}</small>}</div>
         <p>{c.text}</p>
-        {c.likes > 0 && <small className="likes"><Icon name="heart" />{fmt(c.likes)}</small>}
+        <div className="cmt-acts">
+          {c.likes > 0 && <small className="likes"><Icon name="heart" />{fmt(c.likes)}</small>}
+          {!c.mine && <button className="lnk" disabled={busy} onClick={() => act(c.hidden ? 'unhide' : 'hide')}>{c.hidden ? 'إظهار' : 'إخفاء'}</button>}
+          <button className="lnk danger" disabled={busy} onClick={() => act('delete')}>حذف</button>
+        </div>
+        {err && <p className="err">{err}</p>}
       </div>
     </div>
   );
 }
 
-function Thread({ t, ctx, onChange, on }: { t: MetaThread; ctx: Ctx; onChange: (t: MetaThread) => void; on?: { title: string; url?: string; open?: () => void } }) {
+function Thread({ t, ctx, onChange, onRemove, on }: { t: MetaThread; ctx: Ctx; onChange: (t: MetaThread) => void; onRemove: () => void; on?: { title: string; url?: string; open?: () => void } }) {
   const [box, setBox] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -273,8 +299,10 @@ function Thread({ t, ctx, onChange, on }: { t: MetaThread; ctx: Ctx; onChange: (
           {on.url && <a href={on.url} target="_blank" rel="noopener" title="فتح المنشور"><Icon name="ext" /></a>}
         </div>
       )}
-      <CommentRow c={t.top} who={ctx.who} />
-      {t.replies.map(r => <CommentRow key={r.id} c={r} small who={ctx.who} />)}
+      <CommentRow c={t.top} ctx={ctx} onChange={c => onChange({ ...t, top: c })} onRemove={onRemove} />
+      {t.replies.map(r => <CommentRow key={r.id} c={r} small ctx={ctx}
+        onChange={c => onChange({ ...t, replies: t.replies.map(x => x.id === c.id ? c : x) })}
+        onRemove={() => { const replies = t.replies.filter(x => x.id !== r.id); onChange({ ...t, replies, replyCount: Math.max(0, t.replyCount - 1), answered: replies.some(x => x.mine) }); }} />)}
       {t.replyCount > t.replies.length && <button className="lnk more" onClick={loadAll}>عرض كل الردود ({fmt(t.replyCount)})</button>}
       <div className="acts-row">
         {!t.answered && <span className="chip down">بدون رد</span>}

@@ -27,8 +27,8 @@ function explain(e: any, fallback: string): string {
   }
   if (code === 4 || code === 17 || code === 32 || code === 613) return 'تجاوزنا حد الطلبات المسموح من Meta مؤقتاً. حاول بعد دقائق';
   if (code === 10 || code === 200 || /permission/i.test(msg)) {
-    if (/pages_manage_engagement/.test(msg)) return 'المفتاح لا يملك صلاحية الرد. أعد إنشاءه مع pages_manage_engagement';
-    if (/instagram_manage_comments|instagram_business_manage_comments/.test(msg)) return 'المفتاح لا يملك صلاحية الرد على إنستغرام. أعد إنشاءه مع instagram_manage_comments';
+    if (/pages_manage_engagement/.test(msg)) return 'المفتاح لا يملك صلاحية الرد أو الحذف. أعد إنشاءه مع pages_manage_engagement';
+    if (/instagram_manage_comments|instagram_business_manage_comments/.test(msg)) return 'المفتاح لا يملك صلاحية الرد أو الحذف على إنستغرام. أعد إنشاءه مع instagram_manage_comments';
     return `المفتاح لا يملك الصلاحية المطلوبة (${msg.slice(0, 120)})`;
   }
   if (code === 100 && /does not exist|Unsupported/.test(msg)) return 'العنصر غير موجود أو حُذف، أو أن المفتاح لا يصل إليه';
@@ -37,11 +37,11 @@ function explain(e: any, fallback: string): string {
 
 type Ctx = { base: string; token: string; id: string; name: string; username?: string };
 
-async function call(ctx: { base: string; token: string }, path: string, params: Record<string, string | undefined> = {}, method: 'GET' | 'POST' = 'GET') {
+async function call(ctx: { base: string; token: string }, path: string, params: Record<string, string | undefined> = {}, method: 'GET' | 'POST' | 'DELETE' = 'GET') {
   const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== '') as [string, string][]);
   q.set('access_token', ctx.token);
-  const r = method === 'GET'
-    ? await fetch(`${ctx.base}/${path}?${q}`, { cache: 'no-store' })
+  const r = method !== 'POST'
+    ? await fetch(`${ctx.base}/${path}?${q}`, { method, cache: 'no-store' })
     : await fetch(`${ctx.base}/${path}`, { method: 'POST', body: q, cache: 'no-store' });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new MetaError(explain(j.error, `خطأ من Meta (${r.status})`), r.status === 400 || r.status === 403 ? r.status : 502);
@@ -164,15 +164,16 @@ export const listPosts = (p: MetaPlatform, after?: string, fbPage?: string) => p
 
 /* ---------- التعليقات ---------- */
 
-const FB_C = 'id,from{id,name},message,created_time,like_count,comment_count,can_comment';
+const FB_C = 'id,from{id,name},message,created_time,like_count,comment_count,can_comment,is_hidden';
 const fbComment = (c: Ctx) => (x: any): MetaComment => ({
+  // فيسبوك يخفي اسم المعلّق (from) ما لم يكن للتطبيق وصول متقدم لصلاحية pages_read_user_content.
   id: x.id, author: x.from?.name || 'مستخدم فيسبوك', text: x.message || '', likes: x.like_count || 0,
-  publishedAt: x.created_time || null, mine: x.from?.id === c.id,
+  publishedAt: x.created_time || null, mine: x.from?.id === c.id, hidden: !!x.is_hidden, anon: !x.from,
 });
-const IG_C = 'id,text,username,timestamp,like_count,from{id,username}';
+const IG_C = 'id,text,username,timestamp,like_count,hidden,from{id,username}';
 const igComment = (c: Ctx) => (x: any): MetaComment => ({
   id: x.id, author: x.username || x.from?.username || 'مستخدم إنستغرام', text: x.text || '', likes: x.like_count || 0,
-  publishedAt: x.timestamp || null, mine: (x.from?.id && x.from.id === c.id) || (!!c.username && x.username === c.username),
+  publishedAt: x.timestamp || null, mine: (x.from?.id && x.from.id === c.id) || (!!c.username && x.username === c.username), hidden: !!x.hidden,
 });
 const byTime = (a: MetaComment, b: MetaComment) => String(a.publishedAt).localeCompare(String(b.publishedAt));
 
@@ -236,6 +237,16 @@ export async function reply(p: MetaPlatform, parent: string, text: string, fbPag
   const c = await ctxOf(p, fbPage);
   const j = await call(c, p === 'facebook' ? `${parent}/comments` : `${parent}/replies`, { message: body }, 'POST');
   return { id: j.id, author: p === 'instagram' ? c.username || c.name : c.name, text: body, likes: 0, publishedAt: new Date().toISOString(), mine: true };
+}
+
+// حذف تعليق أو إخفاؤه/إظهاره. فيسبوك: pages_manage_engagement بمفتاح الصفحة؛ إنستغرام: instagram_manage_comments.
+// الإخفاء يبقي التعليق ظاهراً لصاحبه وأصدقائه فقط، ويمكن التراجع عنه، بخلاف الحذف.
+export async function moderate(p: MetaPlatform, id: string, action: 'delete' | 'hide' | 'unhide', fbPage?: string): Promise<void> {
+  if (!id || !/^[\w.-]+$/.test(id)) throw new MetaError('تعليق غير معروف', 400);
+  const c = await ctxOf(p, fbPage);
+  if (action === 'delete') { await call(c, id, {}, 'DELETE'); return; }
+  const hide = action === 'hide' ? 'true' : 'false';
+  await call(c, id, p === 'facebook' ? { is_hidden: hide } : { hide }, 'POST');
 }
 
 /* ---------- إعادة نشر منشور صفحة الأوقاف على صفحات أخرى ---------- */

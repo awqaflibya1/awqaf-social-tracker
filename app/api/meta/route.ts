@@ -1,12 +1,12 @@
 import { adminGuard, authorized } from '@/lib/auth';
-import { listComments, listPosts, listReplies, MetaError, reply, sharePost, status } from '@/lib/meta';
+import { listComments, listPosts, listReplies, MetaError, moderate, reply, sharePost, status } from '@/lib/meta';
 import { listPages, refreshPages } from '@/lib/fbpages';
 import { canStore } from '@/lib/settings';
 import type { MetaPlatform } from '@/lib/types';
 
 // فيسبوك وإنستغرام.
 // GET ?platform=facebook|instagram&view=posts|comments|replies|pages[&fbPage=رقم صفحة فيسبوك] (بمفتاح اللوحة).
-// POST (بمفتاح الأدمن): {platform, action: 'reply', parentId, text, fbPage?} | {action: 'share', url, pages, text} إعادة نشر منشور على صفحات أخرى | {action: 'refresh-pages'} إعادة جلب مفاتيح الصفحات.
+// POST (بمفتاح الأدمن): {platform, action: 'reply', parentId, text, fbPage?} | {platform, action: 'delete'|'hide'|'unhide', id} حذف تعليق أو إخفاؤه | {action: 'share', url, pages, text} إعادة نشر منشور على صفحات أخرى | {action: 'refresh-pages'} إعادة جلب مفاتيح الصفحات.
 const noStore = { 'cache-control': 'no-store' };
 const fail = (e: unknown) => {
   const err = e as MetaError;
@@ -50,6 +50,10 @@ export async function POST(req: Request) {
     if (b?.action === 'share') {
       const ids = (Array.isArray(b.pages) ? b.pages : []).map(String);
       return Response.json({ results: await sharePost(String(b.url || ''), ids, String(b.text || '')) }, { headers: noStore });
+    }
+    if (b?.action === 'delete' || b?.action === 'hide' || b?.action === 'unhide') {
+      await moderate(p, String(b.id || ''), b.action, p === 'facebook' && b.fbPage ? String(b.fbPage) : undefined);
+      return Response.json({ ok: true }, { headers: noStore });
     }
     if (b?.action === 'reply') return Response.json({ comment: await reply(p, String(b.parentId || ''), String(b.text || ''), p === 'facebook' && b.fbPage ? String(b.fbPage) : undefined) }, { headers: noStore });
     return Response.json({ error: 'action غير معروف' }, { status: 400, headers: noStore });

@@ -191,6 +191,7 @@ nav.side button .pill.ig{color:#C13584}
 .cmt .who{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px}.cmt .who small{color:var(--muted);font-size:11px}
 .cmt p{margin:3px 0 0;font-size:13.5px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
 .cmt .likes{display:inline-flex;align-items:center;gap:3px;color:var(--muted);font-size:11px;margin-top:2px}.cmt .likes svg.i{width:12px;height:12px}
+.cmt-acts{display:flex;align-items:center;gap:12px;margin-top:2px}.cmt-acts .lnk{font-size:11.5px;color:var(--muted)}.cmt-acts .lnk.danger{color:#b4413a}.cmt.hidden-c p{opacity:.55}
 .thread .more{justify-self:start;font-size:12px;margin-inline-start:42px}
 .acts-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.acts-row .btn{padding:7px 14px;margin-inline-start:auto}
 .acts-row .hint{color:var(--muted);font-size:11.5px;margin-inline-start:auto}
