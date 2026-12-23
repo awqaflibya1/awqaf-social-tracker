@@ -172,4 +172,40 @@ export const MIGRATIONS: string[] = [
     primary key(task_id, kind, on_day)
   );
   `,
+  // 3: المواد بالكمية (بطاريات، أشرطة...)، وأذونات المخزن المطبوعة
+  `
+  create table supplies(
+    id int generated always as identity primary key,
+    name text not null unique check (length(trim(name)) > 0),
+    unit text not null default 'قطعة',
+    min_qty int not null default 0 check (min_qty >= 0),
+    qty int not null default 0 check (qty >= 0), -- لا يخرج أكثر من الموجود
+    active boolean not null default true
+  );
+  -- ورقة رسمية مرقمة. تُحفظ محتوياتها كما كانت وقت إصدارها، فإعادة الطباعة تعطي نفس الورقة.
+  create table vouchers(
+    id int generated always as identity primary key,
+    kind text not null check (kind in ('request','out','return','in','issue')),
+    year int not null,
+    seq int not null,
+    task_id int references tasks,
+    data jsonb not null,
+    created_by int not null references users,
+    created_at timestamptz not null default now(),
+    unique(kind, year, seq)
+  );
+  create index on vouchers(task_id);
+  create table supply_moves(
+    id int generated always as identity primary key,
+    supply_id int not null references supplies,
+    delta int not null check (delta <> 0),
+    left_qty int not null,
+    kind text not null check (kind in ('in','out','count')),
+    voucher_id int references vouchers,
+    note text not null default '',
+    by_id int not null references users,
+    at timestamptz not null default now()
+  );
+  create index on supply_moves(supply_id);
+  `,
 ];
