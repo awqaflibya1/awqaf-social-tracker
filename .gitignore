@@ -5,3 +5,5 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 !bot/.env.example
+!server/.env.example
+server/backups/

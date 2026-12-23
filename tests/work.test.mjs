@@ -1,0 +1,119 @@
+// اختبار المهام والمخزن على لوحة شغالة وقاعدة بيانات فارغة مخصصة للاختبار (لا تشغّله على القاعدة الحقيقية):
+//   createdb awqaf_test
+//   DATABASE_URL=postgres://localhost/awqaf_test ADMIN_KEY=test npm run start
+//   TEST_URL=http://localhost:3000 ADMIN_KEY=test npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const URL_ = process.env.TEST_URL || 'http://localhost:3000';
+const day = n => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Tripoli' });
+const client = () => {
+  let cookie = '';
+  const f = async (path, body, headers = {}) => {
+    const r = await fetch(URL_ + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', cookie, ...headers }, body: body && JSON.stringify(body) });
+    const c = r.headers.get('set-cookie'); if (c) cookie = c.split(';')[0];
+    return { status: r.status, ...(await r.json()) };
+  };
+  return f;
+};
+const good = r => { assert.equal(r.status, 200, r.error); return r; };
+const bad = (r, status, re) => { assert.equal(r.status, status, JSON.stringify(r)); if (re) assert.match(r.error, re); };
+
+const boss = client(), keeper = client(), ahmed = client(), sara = client();
+const id = {}, item = {};
+let t1, t2;
+
+test('أول مدير ثم حسابات الموظفين', async () => {
+  bad(await boss('/api/tasks'), 401);
+  bad(await boss('/api/session', { action: 'setup', username: 'boss', name: 'المدير', password: 'password1' }), 401);
+  good(await boss('/api/session', { action: 'setup', username: 'boss', name: 'المدير', password: 'password1' }, { 'x-admin-key': process.env.ADMIN_KEY }));
+  bad(await client()('/api/session', { action: 'setup', username: 'boss2', name: 'x', password: 'password1' }, { 'x-admin-key': process.env.ADMIN_KEY }), 409);
+  for (const [f, username, name, perms] of [[keeper, 'keeper', 'أمين المخزن', ['store']], [ahmed, 'ahmed', 'أحمد', []], [sara, 'sara', 'سارة', []]]) {
+    const { password } = good(await boss('/api/users', { action: 'create', username, name, perms }));
+    good(await f('/api/session', { action: 'login', username, password }));
+    bad(await f('/api/tasks'), 403, /كلمة السر/);
+    good(await f('/api/session', { action: 'password', old: password, password: 'newpass-123' }));
+  }
+  for (const u of good(await boss('/api/users')).users) id[u.username] = u.id;
+  assert.equal((await ahmed('/api/users')).users.length, 0);
+  bad(await ahmed('/api/users', { action: 'create', username: 'hack', name: 'x', perms: ['admin'] }), 403);
+  bad(await boss('/api/users', { action: 'update', id: id.boss, name: 'المدير', perms: [] }), 409, /مدير واحد/);
+  bad(await boss('/api/tasks', { action: 'x' }, { origin: 'https://evil.example' }), 403);
+});
+
+test('المهام: التحقق من الفريق والتواريخ', async () => {
+  const base = { action: 'create', title: 'توثيق الزنتان', kind: 'single', place: 'الزنتان', starts_on: day(0), ends_on: day(2), gear_due: day(3), members: [{ user_id: id.ahmed }] };
+  bad(await ahmed('/api/tasks', base), 403);
+  bad(await boss('/api/tasks', { ...base, gear_due: day(1) }), 400);
+  bad(await boss('/api/tasks', { ...base, starts_on: '2026-02-31' }), 400);
+  bad(await boss('/api/tasks', { ...base, kind: 'team', members: [{ user_id: id.ahmed, roles: ['photo'] }] }), 400, /مسؤول المعدات/);
+  t1 = good(await boss('/api/tasks', base)).id;
+  const r = good(await boss('/api/tasks', { ...base, title: 'ليبيا المحلية', kind: 'team', starts_on: day(2), ends_on: day(5), gear_due: day(6), members: [{ user_id: id.ahmed, roles: ['photo'] }, { user_id: id.sara, roles: ['gear', 'archive'] }] }));
+  t2 = r.id; assert.match(r.warnings[0], /أحمد/);
+  assert.equal((await ahmed('/api/tasks')).tasks.length, 2);
+  assert.equal((await sara('/api/tasks')).tasks.length, 1);
+});
+
+test('المخزن: الحجز والخروج ومنع التعارض', async () => {
+  for (const code of ['CAM-03', 'CAM-05', 'MIC-01']) item[code] = good(await keeper('/api/store', { action: 'item', code, name: code, category: 'تصوير' })).id;
+  bad(await keeper('/api/store', { action: 'item', code: 'CAM-03', name: 'x' }), 409);
+  good(await sara('/api/store', { action: 'book', task_id: t2, items: [item['CAM-05']] }));
+  bad(await ahmed('/api/store', { action: 'book', task_id: t2, items: [item['MIC-01']] }), 403);
+  bad(await ahmed('/api/store', { action: 'checkout', task_id: t1, items: [item['CAM-03']] }), 403);
+  bad(await keeper('/api/store', { action: 'checkout', task_id: t1, items: [item['CAM-03'], item['CAM-05']] }), 409, /محجوزة/);
+  // فشل قطعة واحدة يلغي العملية كلها.
+  assert.equal((await keeper('/api/store')).items.filter(i => i.loan_id).length, 0);
+  good(await keeper('/api/store', { action: 'checkout', task_id: t1, items: [item['CAM-03'], item['MIC-01']] }));
+  bad(await keeper('/api/store', { action: 'checkout', task_id: t2, items: [item['CAM-03']] }), 409, /عند أحمد/);
+  const cam = (await sara('/api/store')).items.find(i => i.code === 'CAM-03');
+  assert.deepEqual([cam.holder, cam.task, cam.place, cam.due_on], ['أحمد', 'توثيق الزنتان', 'الزنتان', day(3)]);
+  const mine = (await ahmed('/api/store')).mine; assert.equal(mine.length, 2);
+  assert.equal(good(await sara('/api/store', { action: 'received', loans: mine.map(m => m.loan_id) })).count, 0);
+  assert.equal(good(await ahmed('/api/store', { action: 'received', loans: mine.map(m => m.loan_id) })).count, 2);
+});
+
+test('خروج متزامن لنفس المعدة: واحد فقط ينجح', async () => {
+  const x = good(await keeper('/api/store', { action: 'item', code: 'LENS-9', name: 'عدسة' })).id;
+  const r = await Promise.all([t1, t2, t1, t2].map(task_id => keeper('/api/store', { action: 'checkout', task_id, items: [x] })));
+  assert.equal(r.filter(y => y.status === 200).length, 1);
+  const l = (await keeper('/api/store')).items.find(i => i.id === x).loan_id;
+  good(await keeper('/api/store', { action: 'return', loan_id: l, condition: 'ok' }));
+});
+
+test('الإرجاع: الحالة إجبارية والضرر يُسجل بالتاريخ والمهمة والشخص', async () => {
+  const mine = (await ahmed('/api/store')).mine, cam = mine.find(m => m.code === 'CAM-03').loan_id, mic = mine.find(m => m.code === 'MIC-01').loan_id;
+  bad(await ahmed('/api/store', { action: 'return', loan_id: cam, condition: 'ok' }), 403);
+  bad(await keeper('/api/store', { action: 'return', loan_id: cam }), 400, /حالة المعدة/);
+  bad(await keeper('/api/store', { action: 'return', loan_id: cam, condition: 'damaged', kind: 'repair', note: ' ' }), 400, /الضرر/);
+  bad(await boss('/api/tasks', { action: 'close', id: t1 }), 409, /لم ترجع/);
+  good(await keeper('/api/store', { action: 'return', loan_id: cam, condition: 'damaged', kind: 'repair', note: 'خدش في العدسة' }));
+  bad(await keeper('/api/store', { action: 'return', loan_id: cam, condition: 'ok' }), 409);
+  good(await keeper('/api/store', { action: 'return', loan_id: mic, condition: 'ok' }));
+  const h = good(await keeper(`/api/store?item=${item['CAM-03']}`));
+  const d = h.damages[0];
+  assert.deepEqual([d.holder, d.task, d.recorded_by, d.description], ['أحمد', 'توثيق الزنتان', 'أمين المخزن', 'خدش في العدسة']);
+  assert.ok(Math.abs(Date.now() - Date.parse(d.recorded_at)) < 60_000);
+  bad(await ahmed(`/api/store?item=${item['CAM-03']}`), 403);
+  bad(await keeper('/api/store', { action: 'checkout', task_id: t1, items: [item['CAM-03']] }), 409, /الصيانة/);
+  bad(await sara('/api/store', { action: 'comment', id: d.id, text: 'x' }), 403);
+  good(await ahmed('/api/store', { action: 'comment', id: d.id, text: 'سقطت من الحامل' }));
+  good(await keeper('/api/store', { action: 'repaired', id: item['CAM-03'], note: 'تغيير العدسة' }));
+  const after = (await keeper(`/api/store?item=${item['CAM-03']}`)).damages;
+  assert.equal(after.length, 1); assert.equal(after[0].resolved_note, 'تغيير العدسة');
+});
+
+test('إغلاق المهمة يحتاج المعدات والأرشيف', async () => {
+  bad(await boss('/api/tasks', { action: 'close', id: t1 }), 409, /الأرشفة/);
+  bad(await sara('/api/tasks', { action: 'archive_ok', id: t1 }), 403);
+  good(await ahmed('/api/tasks', { action: 'archive_ok', id: t1 }));
+  good(await boss('/api/tasks', { action: 'close', id: t1 }));
+  bad(await keeper('/api/store', { action: 'checkout', task_id: t1, items: [item['CAM-03']] }), 409, /مغلقة/);
+});
+
+test('القفل بعد محاولات خاطئة', async () => {
+  const x = client();
+  for (let i = 0; i < 5; i++) bad(await x('/api/session', { action: 'login', username: 'sara', password: 'wrong' }), 401);
+  bad(await x('/api/session', { action: 'login', username: 'sara', password: 'newpass-123' }), 429);
+  good(await boss('/api/users', { action: 'update', id: id.sara, name: 'سارة', perms: [], active: false }));
+  bad(await sara('/api/tasks'), 401);
+});

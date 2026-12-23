@@ -5,7 +5,7 @@ import { fmt, PCLS, PLAT } from '@/lib/format';
 import { series } from '@/lib/stats';
 import type { Account, DataResponse } from '@/lib/types';
 
-export type View = 'home' | 'stats' | 'posts' | 'accounts' | 'updates' | 'settings' | 'schedule' | 'live';
+export type View = 'home' | 'stats' | 'posts' | 'accounts' | 'updates' | 'settings' | 'schedule' | 'live' | 'tasks' | 'store' | 'staff';
 
 // الأقسام على اليمين (شاشة كبيرة) أو شريط سفلي (جوال).
 export function Sidebar({ data, collected, view, current, changes, go }: {
@@ -30,6 +30,9 @@ export function Sidebar({ data, collected, view, current, changes, go }: {
       <Btn v="stats" icon="chart" label="التحليل" cls="mobile-only" />
       <Btn v="schedule" icon="send" label="جدولة النشر" />
       <Btn v="live" icon="live" label="البث المباشر" />
+      <Btn v="tasks" icon="list" label="المهام" />
+      <Btn v="store" icon="video" label="المخزن" />
+      <Btn v="staff" icon="users" label="الموظفون" cls="plat" />
       <Btn v="posts" icon="award" label="أفضل المنشورات" />
       <Btn v="accounts" icon="list" label="سجل الحسابات" extra={<span className="cnt">{fmt(data.accounts.length)}</span>} />
       <Btn v="updates" icon="commit" label="التحديثات" extra={changes != null && <span className="cnt">{fmt(changes)}</span>} />

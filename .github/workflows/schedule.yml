@@ -11,3 +11,6 @@ jobs:
     timeout-minutes: 6
     steps:
       - run: curl -fsS --max-time 300 https://awqaf-social-tracker.vercel.app/api/schedule/run
+      # التذكير بإرجاع المعدات (لا يفعل شيئاً قبل تفعيل قاعدة البيانات).
+      - if: always()
+        run: curl -fsS --max-time 60 https://awqaf-social-tracker.vercel.app/api/reminders/run
